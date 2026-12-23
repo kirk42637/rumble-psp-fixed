@@ -1,10 +1,10 @@
-# Clon aparte de la decomp (tiene su propio git)
+# Separate clone of the decompilation (has its own git)
 decomp/
 
-# Configuración local con rutas de la máquina
+# Local configuration with machine paths
 config.toml
 
-# Archivos del juego y salidas de compilación: nunca se commitean
+# Game files and build output: never commit them
 *.elf
 *.ELF
 *.iso
@@ -30,7 +30,7 @@ SLUS_*
 work/
 build/
 
-# Entornos
+# Environments
 .venv/
 venv/
 __pycache__/

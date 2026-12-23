@@ -1,4 +1,4 @@
-name: Revisar
+name: Check
 on:
   pull_request:
   push:
@@ -6,10 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  revisar:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 psp/tools/revisar.py
+      - run: python3 psp/tools/check_repo.py

@@ -105,7 +105,7 @@ class Txf:
                 off, idx = struct.unpack_from("<I", t)[0], t[0x44]
                 c = struct.unpack_from("<I", self.d, self.clhe + idx * 12)[0]
                 return self.pix + off, w, h, self.clut + c, struct.unpack_from("<H", self.d, self.clhe + idx * 12 + 10)[0]
-        raise SystemExit(f"no está la textura {x},{y}")
+        raise SystemExit(f"texture {x},{y} not found")
 
 
 CSM1 = [(i & 0xE7) | (i & 8) << 1 | (i & 16) >> 1 for i in range(256)]

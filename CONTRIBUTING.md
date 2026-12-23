@@ -1,47 +1,47 @@
-# Cómo ayudar
+# How to help
 
-*English is welcome in issues and pull requests.*
+*Issues and pull requests in Spanish are welcome too. También puedes escribir en español.*
 
-## Mandar registros (no hace falta programar)
+## Sending logs (no programming needed)
 
-El juego anota solo lo que pasa. Los archivos quedan en `PSP/GAME/RUMBLEPSP` de tu Memory Stick:
+The game writes down what happens by itself. The files are in `PSP/GAME/RUMBLEPSP` on your Memory Stick:
 
-| Archivo | Qué tiene |
+| File | What it has |
 |---|---|
-| `log.txt` | La última vez que abriste el juego: versión, FPS por pista y avisos |
-| `log_anterior.txt` | La vez anterior. Si el juego se cerró y lo volviste a abrir, es el que sirve |
-| `crash.log` | Dónde falló, si se cerró |
-| `registro.txt` | Del armador, en `C:\rumble-psp-trabajo`, si no se pudo armar |
+| `log.txt` | The last time you opened the game: version, FPS per track and warnings |
+| `log_previous.txt` | The time before that. If the game crashed and you opened it again, this is the one we need |
+| `crash.log` | Where it failed, if it crashed |
+| `build_log.txt` | From the builder, in `C:\rumble-psp-build`, if the build failed |
 
-1. Conecta la PSP por USB y copia esos archivos a tu computadora.
-2. En GitHub entra a **Issues > New issue** y elige **Falla** o **Velocidad**.
-3. Arrastra los archivos al formulario.
+1. Connect the PSP over USB and copy those files to your computer.
+2. On GitHub, go to **Issues > New issue** and choose **Bug** or **Performance**.
+3. Drag the files into the form.
 
-Los registros no llevan tu nombre ni datos de tu cuenta: solo la versión de firmware, la batería y lo que hizo el juego. Son texto, así
-que puedes leerlos antes de subirlos; lo que adjuntes queda público.
+The logs do not contain your name or account data: only the firmware version, the battery and what the game did. They are plain text, so
+you can read them before uploading; anything you attach is public.
 
-**Nunca subas** el `EBOOT.PBP`, `SLUS_201.74`, `disc.iso`, `pantallas*.bin`, los videos ni la carpeta entera. Llevan partes del juego y
-el Issue se borraría.
+**Never upload** `EBOOT.PBP`, `SLUS_201.74`, `disc.iso`, `pantallas*.bin`, the videos or the whole folder. They contain parts of the game
+and the Issue would be deleted.
 
-## Mandar código
+## Sending code
 
-1. Haz un fork y una rama por cada cambio.
-2. Para compilar, usa el armador o los pasos de [docs/TECNICO.md](docs/TECNICO.md). Ahí también está cómo depurar.
-3. Prueba al menos una carrera completa. Si es un cambio de velocidad, mide en una PSP real: PPSSPP no imita sus tiempos.
-   `python3 psp/tools/resumen.py log.txt` saca los FPS por pista.
-4. Corre `python3 psp/tools/revisar.py`, que busca archivos que no deben ir en el repo. GitHub también la corre.
-5. Abre el pull request y cuenta qué probaste.
+1. Fork the repository and use one branch per change.
+2. To compile, use the builder or the steps in [docs/TECHNICAL.md](docs/TECHNICAL.md), which also explains how to debug.
+3. Test at least one full race. For speed changes, measure on a real PSP: PPSSPP does not reproduce its timings.
+   `python3 psp/tools/fps_summary.py log.txt` prints the FPS per track.
+4. Run `python3 psp/tools/check_repo.py`, which looks for files that must not be in the repository. GitHub runs it too.
+5. Open the pull request and tell us what you tested.
 
-Reglas:
+Rules:
 
-- Nada del juego: ni ejecutables, ni imágenes, ni sonido, ni textos originales.
-- No copies código de la decompilación. Los arreglos a sus fuentes van como reemplazos en `psp/tools/build_game.py`, o reescritos con tus
-  palabras en `psp/src/`.
-- Si traes código de otro proyecto, su licencia tiene que ser compatible con MIT y hay que dar el crédito.
-- Cambios pequeños y de un solo tema se revisan más rápido.
+- Nothing from the game: no executables, images, sound or original texts.
+- Do not copy code from the decompilation. Fixes to its sources go as replacements in `psp/tools/build_game.py`, or rewritten in your own
+  words in `psp/src/`.
+- If you bring code from another project, its license must be compatible with MIT and you must give credit.
+- Small changes about a single topic get reviewed faster.
 
-## Por dónde empezar
+## Where to start
 
-- Velocidad general, sobre todo con ocho autos en pantalla.
-- Los tirones al empezar cada carrera.
-- Traducciones a otros idiomas: el español está en `psp/src/textos_es.inc`.
+- General speed, especially with eight cars on screen.
+- The stutter at the start of each race.
+- Translations to other languages: Spanish is in `psp/src/textos_es.inc`.

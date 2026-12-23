@@ -40,7 +40,7 @@ def iso_file(iso, path):
                     break
                 i += n
             else:
-                raise SystemExit(f"no está {path} en {iso}")
+                raise SystemExit(f"{path} not found in {iso}")
         return rd(lba, size)
 
 
@@ -74,7 +74,7 @@ def images(iso, out):
 def sound(wav, atracdenc, out, tmp, secs=28):
     with wave.open(str(wav)) as w:
         if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (44100, 2, 2):
-            raise SystemExit("la música debe ser WAV de 44100 Hz, estéreo y 16 bits")
+            raise SystemExit("the music must be a 44100 Hz, 16-bit stereo WAV")
         s = array("h", w.readframes(44100 * secs))
     n, fade = len(s) // 2, 44100
     peak = max(1, max(s), -min(s))

@@ -71,7 +71,7 @@ def frames(video, ffmpeg, quality):
             im.save(b, "JPEG", quality=quality, subsampling=2)   # 4:2:0 con las tablas de Huffman estándar
             out.append(b.getvalue())
         if p.wait() or not out:
-            raise SystemExit("ffmpeg no pudo decodificar el video")
+            raise SystemExit("ffmpeg could not decode the video")
     return fw, fh, out
 
 
@@ -88,7 +88,7 @@ def pack(fw, fh, jpgs, audio):
     while i < len(jpgs):
         n = 1
         if not fits(n):
-            raise SystemExit("un cuadro no cabe en su página: bajar --calidad")
+            raise SystemExit("a frame does not fit in its page: lower --calidad")
         while i + n < len(jpgs) and fits(n + 1):
             n += 1
         page, blocks = bytearray(PAGE), need(i + n) - sent

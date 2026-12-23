@@ -486,10 +486,10 @@ static void crash_user(void) {
         psp_log_flush();
     }
     pspDebugScreenInit();
-    pspDebugScreenPuts("\n  Rumble PSP: el juego fallo.\n  Quedo anotado en crash.log.\n\n");
+    pspDebugScreenPuts("\n  Rumble PSP: the game crashed.\n  Details were saved to crash.log.\n\n");
     b[n < 700 ? n : 700] = 0;
     pspDebugScreenPuts(b);
-    pspDebugScreenPuts("\n\n  X: volver al menu de la PSP\n");
+    pspDebugScreenPuts("\n\n  X: back to the PSP menu\n");
     for (;;) {
         SceCtrlData p;
         sceCtrlPeekBufferPositive(&p, 1);
@@ -560,11 +560,11 @@ int main(int argc, char **argv) {
         *slash = 0;
     snprintf(g_log_path, sizeof g_log_path, "%s/log.txt", g_dir);
     char before[300];   /* el de la vez anterior se conserva: suele ser el del cierre */
-    snprintf(before, sizeof before, "%s/log_anterior.txt", g_dir);
+    snprintf(before, sizeof before, "%s/log_previous.txt", g_dir);
     sceIoRemove(before);
     sceIoRename(g_log_path, before);
     sceIoRemove(g_log_path);
-    psp_log("Rumble PSP " PORT_VERSION ": arranque. Carpeta %s", g_dir);
+    psp_log("Rumble PSP " PORT_VERSION ": start. Folder %s", g_dir);
     psp_log("firmware %08x, CPU %d MHz, bus %d MHz, memoria libre %d KB (bloque mayor %d KB)", sceKernelDevkitVersion(),
             scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt(), (int)sceKernelTotalFreeMemSize() / 1024,
             (int)sceKernelMaxFreeMemSize() / 1024);

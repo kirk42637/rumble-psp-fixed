@@ -3,11 +3,10 @@
  *   textos_es.inc   las traducciones: por número (tabla del disco) o por la dirección del puntero (ejecutable).
  *   letras.inc      las letras con tilde, la ñ y los signos que las fuentes del juego no traen.
  *
- * Si no se ha elegido uno, manda el idioma de la consola. Una traducción cuyos formatos (%s, %d...) no coincidan con los del
+ * Arranca en inglés mientras no se elija otro. Una traducción cuyos formatos (%s, %d...) no coincidan con los del
  * original no se usa. Para revisar los textos con el disco: psp/tools/idioma.py. */
 #include "platform.h"
 #include <pspsysmem.h>
-#include <psputility.h>
 #include <string.h>
 
 typedef unsigned char u8;
@@ -98,7 +97,7 @@ static void apply(int es) {
 
 /* Tras cargar el ejecutable y corregir sus punteros. */
 void idioma_init(void) {
-    int bad = 0, sys = PSP_SYSTEMPARAM_LANGUAGE_ENGLISH;
+    int bad = 0;
     for (int i = 0; i < DISC; i++)
         latin1(k_disc[i].s);
     for (int i = 0; i < EXE; i++) {
@@ -110,13 +109,7 @@ void idioma_init(void) {
         }
     }
     char v[8];
-    int es;
-    if (port_opcion_leer("idioma", v, sizeof v))
-        es = !strcmp(v, "es");
-    else {
-        sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_LANGUAGE, &sys);
-        es = sys == PSP_SYSTEMPARAM_LANGUAGE_SPANISH;
-    }
+    int es = port_opcion_leer("idioma", v, sizeof v) && !strcmp(v, "es");
     apply(es);
     psp_log("idioma: %s, %d textos sin usar", es ? "es" : "en", bad);
 }

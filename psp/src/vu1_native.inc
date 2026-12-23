@@ -3,7 +3,7 @@
  * Cada programa tiene su cálculo por vértice en la VFPU (PSP) y en C (nat_c_*, para la PC y para comprobar la VFPU).
  *
  * 0x2c3: tiras de triángulos con perspectiva (pista, tribunas, autos). Es la mayor parte del tiempo de VU1 en carrera.
- * Lo que hace el microcódigo (ver docs/TECNICO.md):
+ * Lo que hace el microcódigo (ver docs/TECHNICAL.md):
  *   - top+0: x = lotes, y = quadwords de estado del GS (un paquete GIF A+D) que van primero.
  *   - por lote: tag GIF (NLOOP = n vértices, PRE + PRIM, regs ST RGBAQ XYZF2), luego n posiciones (x y z 1),
  *     n ST (s t 1) y n colores (r g b a enteros). El bit bajo del azul es 0 en los vértices que no cierran

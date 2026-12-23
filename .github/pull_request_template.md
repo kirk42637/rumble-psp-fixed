@@ -1,8 +1,8 @@
-**Qué cambia y por qué:**
+**What changes and why:**
 
-**Cómo lo probaste** (PSP o PPSSPP, qué pistas, cuánto rato):
+**How you tested it** (PSP or PPSSPP, which tracks, for how long):
 
-**FPS antes y después,** si es un cambio de velocidad (`psp/tools/resumen.py log.txt`):
+**FPS before and after,** for speed changes (`psp/tools/fps_summary.py log.txt`):
 
-- [ ] No incluye archivos del juego, capturas ni código copiado de la decompilación o de otros proyectos sin licencia compatible.
-- [ ] Acepto que mi aporte quede bajo la licencia MIT de este repositorio.
+- [ ] It has no game files, screenshots or code copied from the decompilation or from projects without a compatible license.
+- [ ] I agree to release my contribution under this repository's MIT license.

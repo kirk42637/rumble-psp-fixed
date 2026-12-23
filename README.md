@@ -1,110 +1,114 @@
-# Rumble Racing para PSP
+# Rumble Racing for PSP
 
-Port no oficial de **Rumble Racing** (PS2, 2001) para PSP. Corre directo en la consola, sin emulador, y se arma a partir de tu propio
-disco.
+Unofficial port of **Rumble Racing** (PS2, 2001) to the PSP. It runs natively on the console, without an emulator, and you build it from
+your own disc.
 
-**Este repositorio no trae el juego.** No incluye el ejecutable, música, imágenes de disco ni un `EBOOT.PBP` listo. El programa que
-hay aquí lee tu disco y arma tu copia en tu computadora.
+**This repository does not contain the game.** There is no executable, music, disc image or ready-made `EBOOT.PBP` here. The program in
+this repository reads your disc and builds your copy on your computer.
 
-## Qué necesitas
+## What you need
 
-- Una **PSP-2000 o posterior** con custom firmware. La PSP-1000 no tiene memoria suficiente. Probado en una PSP-2000 con ARK (6.61).
-- Unos 600 MB libres en la Memory Stick.
-- Tu disco de **Rumble Racing, versión USA (SLUS-20174)**, en `.iso`, `.bin` o `.cue`. Otras versiones no sirven.
-- Windows de 64 bits (probado en Windows 11) o Linux.
+- A **PSP-2000 or later** with custom firmware. The PSP-1000 does not have enough memory. Tested on a PSP-2000 with ARK (6.61).
+- About 600 MB free on the Memory Stick.
+- Your **Rumble Racing disc, USA version (SLUS-20174)**, as `.iso`, `.bin` or `.cue`. Other versions will not work.
+- 64-bit Windows (tested on Windows 11) or Linux.
 
-## Cómo armarlo
+## How to build it
 
 ### Windows
 
-1. Descarga este repositorio (Code > Download ZIP) y descomprímelo.
-2. Abre `Preparar Rumble.bat`.
-3. Elige la imagen de tu disco y la carpeta donde quieres el resultado.
-4. Copia la carpeta `RUMBLEPSP` a `PSP/GAME` de tu Memory Stick.
+1. Download this repository (Code > Download ZIP) and unzip it.
+2. Open `Build Rumble.bat`.
+3. Choose your disc image and the folder where you want the result.
+4. Copy the `RUMBLEPSP` folder to `PSP/GAME` on your Memory Stick.
 
-La primera vez baja unos 190 MB de herramientas a `C:\rumble-psp-trabajo` y necesita unos 1,5 GB libres. Son versiones fijas y se
-comprueba que cada descarga sea la correcta. No instala nada en Windows, y al terminar puedes borrar esa carpeta.
+The first run downloads about 190 MB of tools to `C:\rumble-psp-build` and needs about 1.5 GB free. The versions are pinned and every
+download is verified. Nothing is installed on Windows, and you can delete that folder when you are done.
 
-### Linux o WSL
+### Linux or WSL
 
-Con Python 3.11 o posterior, Pillow y [PSPDEV](https://github.com/pspdev/pspdev):
+With Python 3.11 or later, Pillow and [PSPDEV](https://github.com/pspdev/pspdev):
 
 ```bash
-python3 psp/tools/armar.py "Rumble Racing.cue" salida --pspdev /usr/local/pspdev
+python3 psp/tools/build.py "Rumble Racing.cue" output --pspdev /usr/local/pspdev
 ```
 
-Los videos del juego se incluyen solo si tienes `ffmpeg` instalado. Si algo falla, mira `registro.txt` en la carpeta de trabajo.
+The game videos are included only if you have `ffmpeg` installed. If something fails, look at `build_log.txt` in the work folder.
 
-La carpeta `RUMBLEPSP` lleva partes de tu disco: **no la compartas**.
+The `RUMBLEPSP` folder contains parts of your disc: **do not share it**.
 
-## ¿Es seguro?
+## Is it safe?
 
-Todo el código está aquí y lo puedes leer antes de abrirlo. No hay ningún `.exe` en el
-repositorio; los que se usan (Python y el compilador) se bajan de sus páginas públicas.
+All the code is here and you can read it before running it. There is no `.exe` in the repository; the ones it uses (Python and the
+compiler) are downloaded from their public pages.
 
-- `Preparar Rumble.bat` solo abre `psp/windows/preparar.ps1`, que baja las herramientas y llama a `psp/tools/armar.py`.
-- Las descargas salen de python.org, PyPI y GitHub. Cada una se compara con una huella SHA-256 fija y, si no coincide, no se usa.
-- No pide permisos de administrador, no instala nada y no envía datos. Tu disco no sale de tu computadora.
-- Windows puede mostrar un aviso azul (SmartScreen) porque el `.bat` viene de internet y no está firmado.
-- Descárgalo solo desde este repositorio. Si alguien te pasa un `EBOOT.PBP` ya armado, no salió de aquí.
+- `Build Rumble.bat` only opens `psp/windows/setup.ps1`, which downloads the tools and runs `psp/tools/build.py`.
+- Downloads come from python.org, PyPI and GitHub. Each one is checked against a fixed SHA-256 hash and discarded if it does not match.
+- It does not ask for administrator rights, install anything or send any data. Your disc never leaves your computer.
+- Windows may show a blue warning (SmartScreen) because the `.bat` comes from the internet and is not signed.
+- Download it only from this repository. If someone gives you a ready-made `EBOOT.PBP`, it did not come from here.
 
-## Controles
+## Language
 
-| Botón | En carrera | En menús |
+The game starts in **English**. To play in Spanish, go to **Game Options > Language** and press left or right. Your choice is saved.
+
+## Controls
+
+| Button | Racing | Menus |
 |---|---|---|
-| Stick o cruceta izquierda/derecha | Girar | Moverse |
-| X | Acelerar | Aceptar |
-| Cuadrado | Freno y reversa | Según la pantalla |
-| Círculo | Freno de mano | Según la pantalla |
-| Triángulo | Poder 2 | Volver |
-| L | Poder 1 | Grupo anterior |
-| R | Acrobacia: mantener en el aire y dar una dirección | Grupo siguiente |
-| Cruceta arriba | Un toque cambia la cámara; mantenida, bocina | Moverse |
-| Cruceta abajo | Mirar atrás | Moverse |
-| Select | Reponer el auto | |
-| Start | Pausa | |
-| L + R + Select | Muestra u oculta los FPS | Igual |
-| L + Select | Guarda una foto en `capturas/` | Igual |
+| Analog stick or D-pad left/right | Steer | Move |
+| Cross | Accelerate | Accept |
+| Square | Brake and reverse | Depends on the screen |
+| Circle | Handbrake | Depends on the screen |
+| Triangle | Power-up 2 | Back |
+| L | Power-up 1 | Previous group |
+| R | Stunt: hold it in the air and press a direction | Next group |
+| D-pad up | Tap to change the camera, hold for the horn | Move |
+| D-pad down | Look back | Move |
+| Select | Reset the car | |
+| Start | Pause | |
+| L + R + Select | Show or hide the FPS | Same |
+| L + Select | Save a screenshot to `capturas/` | Same |
 
-Es la configuración 1. En la 2, L es la acrobacia y R el poder 1; en la 3, Triángulo es la acrobacia y R el poder 2.
+This is configuration 1. In configuration 2, L is stunt and R is power-up 1; in configuration 3, Triangle is stunt and R is power-up 2.
 
-## Qué funciona
+## What works
 
-- Las 16 pistas, los poderes, las acrobacias, la música y los efectos. Todas las pistas se probaron en PPSSPP y cinco en la consola.
-- Español e inglés: arranca en el idioma de la consola y se cambia en Game Options > Idioma.
-- La partida se guarda sola en los menús (`guardado.bin`, con una copia en `guardado.bak`).
-- Para abrir todos los autos, pistas y copas, crea `opciones.txt` junto al `EBOOT.PBP` con la línea `todo=si`. Queda guardado en la
-  partida, así que copia antes `guardado.bin`.
+- All 16 tracks, power-ups, stunts, music and sound effects. Every track was tested in PPSSPP and five on the console.
+- English and Spanish.
+- Progress saves by itself in the menus (`guardado.bin`, with a backup in `guardado.bak`).
+- Cars, tracks and cups unlock as you play, like in the original. If you want everything open from the start, create `opciones.txt` next
+  to `EBOOT.PBP` with the line `unlock=all`. It becomes part of your save, so back up `guardado.bin` first.
 
-## Qué falta
+## What is missing
 
-- **Velocidad:** la meta es 30 FPS. De las cinco pistas medidas en la consola, cuatro promedian entre 28 y 30, con bajones, y True
-  Grits entre 23 y 24.
-- Los primeros instantes de cada carrera van a tirones.
-- "2 Players" no funciona: pide un segundo mando.
-- Un campeonato a medias no se guarda, igual que en el original.
+- **Speed:** the goal is 30 FPS. Of the five tracks measured on the console, four average between 28 and 30, with drops, and True Grits
+  between 23 and 24.
+- The first moments of each race stutter.
+- "2 Players" does not work: it asks for a second controller.
+- A championship in progress is not saved, same as in the original.
 
-## Cómo ayudar
+## How to help
 
-No hace falta saber programar: juega y manda tus registros. En **Issues > New issue** hay un formulario para fallas y otro para contar
-qué tan rápido corre en tu PSP. Quien programe puede mandar un pull request. Todo está explicado en [CONTRIBUTING.md](CONTRIBUTING.md).
+You do not need to be a programmer: play and send your logs. **Issues > New issue** has one form for bugs and another to tell us how fast
+it runs on your PSP. Programmers can send a pull request. Everything is explained in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Adjunta solo registros (`log.txt`, `log_anterior.txt`, `crash.log`): los demás archivos de la carpeta llevan partes del juego.
+Attach logs only (`log.txt`, `log_previous.txt`, `crash.log`): the other files in the folder contain parts of the game.
 
-## Cómo está hecho
+## How it is made
 
-Parte de la decompilación pública
-[ChrisCoy/rumble-racing-ps2-decomp](https://github.com/ChrisCoy/rumble-racing-ps2-decomp), que se descarga aparte al armar. Aquí está
-lo que la hace correr en PSP: gráficos, sonido, controles, guardado y las herramientas para compilar. Los detalles están en
-[docs/TECNICO.md](docs/TECNICO.md).
+It is based on the public decompilation
+[ChrisCoy/rumble-racing-ps2-decomp](https://github.com/ChrisCoy/rumble-racing-ps2-decomp), which is downloaded separately when you build.
+This repository has what makes it run on the PSP: graphics, sound, controls, saving and the build tools. Details are in
+[docs/TECHNICAL.md](docs/TECHNICAL.md). Code comments and most log messages are in Spanish.
 
-## Licencia y aviso
+## License and notice
 
-El código de este repositorio está bajo la licencia [MIT](LICENSE). Esa licencia no cubre el juego ni la decompilación, que no se
-incluyen y son de sus dueños.
+The code in this repository is under the [MIT](LICENSE) license. That license does not cover the game or the decompilation, which are not
+included and belong to their owners.
 
-Rumble Racing y sus marcas son de Electronic Arts. Este proyecto no tiene relación con Electronic Arts ni con Sony y nadie de ellas lo
-aprobó. Es gratuito, no se vende y no acepta donaciones.
+Rumble Racing and its trademarks belong to Electronic Arts. This project is not affiliated with or endorsed by Electronic Arts or Sony. It
+is free, it is not sold and it does not accept donations.
 
-No se comparten aquí copias armadas, imágenes de disco ni enlaces a ellas, tampoco en los Issues: se borran. Si tienes derechos sobre
-algo de este repositorio y quieres que se retire, abre un Issue y se atenderá.
+Ready-made builds, disc images and links to them are not shared here, and will be removed from Issues. If you own rights to something in
+this repository and want it taken down, open an Issue and it will be handled.

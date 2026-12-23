@@ -411,10 +411,10 @@ void guardar_menu(void) {
     static short screen = -1;
     static int check, opened;
     short s = *(short *)FE();
-    if (!opened && s == 100) {   /* todo=si en opciones.txt: autos, pistas y copas abiertos (el truco del propio juego) */
+    if (!opened && s == 100) {   /* unlock=all (o todo=si) en opciones.txt: autos, pistas y copas abiertos (el truco del propio juego) */
         char v[4] = "";
         opened = 1;
-        if (port_opcion_leer("todo", v, sizeof v) && !strcmp(v, "si")) {
+        if ((port_opcion_leer("unlock", v, sizeof v) && !strcmp(v, "all")) || (port_opcion_leer("todo", v, sizeof v) && !strcmp(v, "si"))) {
             frontend_cheat_unlock_all();
             psp_log("guardar: todo abierto por opciones.txt");
         }

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Resume un log.txt de la consola: versión, FPS por pista y avisos. Uso: resumen.py log.txt [log_anterior.txt ...]"""
+"""Summarizes a log.txt from the console: version, FPS per track and warnings. Usage: fps_summary.py log.txt [log_previous.txt ...]"""
 import collections
 import re
 import sys
 
-NUMS = {"lógica": r"lógica ([\d.]+)", "dibujo": r"cadena ([\d.]+)"}
+NUMS = {"logic": r"lógica ([\d.]+)", "drawing": r"cadena ([\d.]+)"}
 
 
 def main():
@@ -27,12 +27,12 @@ def main():
                     if m := re.search(pat, l):
                         t[k].append(float(m[1]))
         print(f"== {path}", *head, sep="\n")
-        print("pista   muestras  media   mín.  a 30   lógica  dibujo (ms)")
+        print("track    samples   mean    min at 30    logic drawing (ms)")
         for name, t in tracks.items():
             if f := t["fps"]:
                 avg = lambda k: sum(t[k]) / len(t[k]) if t[k] else 0
                 print(f"{name:7} {len(f):8} {sum(f) / len(f):6.1f} {min(f):6.1f} {100 * sum(v >= 29.5 for v in f) // len(f):4}% "
-                      f"{avg('lógica'):8.1f} {avg('dibujo'):7.1f}")
+                      f"{avg('logic'):8.1f} {avg('drawing'):7.1f}")
         print(*bad, sep="\n")
 
 

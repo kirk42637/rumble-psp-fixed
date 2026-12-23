@@ -1,0 +1,32 @@
+name: Performance
+description: Tell us how fast it runs on your PSP. También en español.
+title: "[Performance] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Race for at least one minute on each track you want to measure and attach `log.txt`. The FPS are already in it.
+  - type: input
+    id: console
+    attributes:
+      label: PSP model and firmware
+      placeholder: "PSP-3000, 6.61 PRO"
+    validations: {required: true}
+  - type: input
+    id: tracks
+    attributes:
+      label: Tracks you raced
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes:
+      label: log.txt
+      description: Drag the file here. If you noticed stutter somewhere, tell us where.
+    validations: {required: true}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before sending
+      options:
+        - label: I attached logs only, no game files.
+          required: true

@@ -361,7 +361,7 @@ dibujo.o: gs_psp.o gs_mem.o vu1.o dibujo.ld
     shutil.copy(box / "rumble_crash.prx", gen)
     bad = privileged(gen / "rumble.elf", env)
     if bad:
-        print("instrucciones que la PSP real no acepta en modo usuario (PPSSPP las ignora):")
+        print("instructions a real PSP rejects in user mode (PPSSPP ignores them):")
         print("\n".join("  " + b for b in bad[:40]))
         (gen / "EBOOT.PBP").unlink(missing_ok=True)
         return 1

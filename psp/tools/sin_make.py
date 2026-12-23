@@ -29,7 +29,7 @@ def build(folder: Path, pspdev: Path, env: dict) -> tuple[int, str]:
                            encoding="utf-8", errors="replace")
         log.append(" ".join([tool, *args]) + "\n" + p.stdout + p.stderr)
         if p.returncode:
-            raise RuntimeError(f"{tool} terminó con error {p.returncode}")
+            raise RuntimeError(f"{tool} failed with exit code {p.returncode}")
 
     def through_file(args):
         # Windows no acepta órdenes de más de 32 KB: los argumentos van en un archivo
