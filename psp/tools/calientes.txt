@@ -1,0 +1,286 @@
+# Funciones de una carrera, de la más a la menos pesada (psp/tools/perfil.py). *: sin traza por llamarse mucho.
+render_flush_dirty_state *
+dyn_shadow_collect_quads
+car_update_chassis_physics
+fx_particle_sim_update *
+gs_ot_add_ref *
+track_point_in_quad *
+prim_draw
+fx_emitter_render_billboards *
+render_obj_draw
+frustum_test_sphere *
+spr_vif_submit_batch_b
+track_query_ground *
+track_tri_height_normal *
+math_euler_to_matrix *
+track_collide_obb_terrain
+gs_ot_select_bin *
+text_render_string
+fx_env_particles_render
+particle_sys_render
+gs_ot_init_layer_tags
+car_sample_wheel_ground
+scene_vis_draw_sectors
+math_atanf *
+car_mesh_update_base
+gs_ot_add_copy *
+camera_update_frustum_planes
+car_update_physics_tick
+fx_sort_draw_list
+scene_update_actor_sounds
+camera_set_model_matrix
+math_mat3_rotate_vec
+car_update_fx
+render_apply_lighting *
+gs_ot_select_layer *
+scene_vis_cull_sectors
+car_calc_tire_grip_limits *
+track_render_env_passes
+phys_body_add_force_scaled_torque *
+spr_vif_pack_tristrip
+fx_render_view
+actor_prop_dispatch *
+fx_obj_render *
+decal_render_all
+gs_ot_set_mode *
+actor_grid_collide_bucket *
+text_batch_begin *
+race_update_standings
+actor_grid_collide_lists *
+ai_update_car_throttle_steer
+camera_store_model_matrix *
+scene_queue_object *
+spr_vif_flush *
+actor_grid_collide_all
+actor_dispatch_all
+render_load_matrix_block *
+fx_particle_update_system *
+fx_particle_step_vec4_clamp *
+ai_find_nearest_cars
+frustum_test_sphere_world *
+car_engine_update
+actor_dispatch_damaged
+car_update_drivetrain
+phys_body_add_force_at_offset *
+track_collect_visible_lights
+scene_render_vis_actors
+actor_process_inboxes
+math_calc_heading_diff *
+prim_update_matrices *
+phys_box_sample_ground
+phys_body_step_velocity
+text_measure_width
+actor_sweep_destroyed
+phys_body_integrate
+actor_grid_clear
+scene_vis_clear
+camera_build_frustum_planes
+ai_update_car_steering
+render_build_draw_constants
+ai_scan_nearby_hazards
+actor_pickup_update *
+minimap_emit_marker_quad
+fx_obj_emit_particle
+skidmark_update_wheel
+actor_trigger_dispatch *
+track_draw_node_list *
+actor_base_dispatch *
+audio_update_car_engines
+track_raycast_walls
+text_draw *
+phys_body_step_box
+math_rand_next_a *
+actor_pickup_dispatch *
+race_update_cars
+track_render_world
+track_light_grid_sample
+camera_depth_of_point *
+track_grid_query_cells
+scene_cull_views
+phys_box_average_ground_contacts
+fx_obj_sweep_dead
+fx_update_all
+prop_queue_sector *
+text_batch_end *
+camera_update_view_matrix *
+fx_spark_emitter_render *
+hud_draw_shadowed_text
+gs_payload_commit *
+scene_render_draw_list
+phys_body_add_force *
+fx_render_scene_pass
+hud_tach_draw_speed_digits
+hud_draw_element
+car_update_surface_fx_and_rumble
+math_rand_next_b *
+ai_interp_lookahead_pos
+dyn_shadow_flush_and_draw
+camera_update_mvp_matrix *
+math_angle_diff *
+car_update_wheel_transforms
+cam_director_get_active *
+spr_vif_end_batch_b *
+phys_body_update_buoyancy
+camera_set_viewport
+flush_pending *
+scene_vis_submit_sector
+actor_ai_car_dispatch *
+phys_update_surface_height
+minimap_draw_car_markers
+actor_sector_get_head *
+track_curve_get_count *
+fx_glare_render
+phys_collider_query_ground *
+fx_emitter_update *
+track_anim_props_update
+gfx_build_quad_batch_vif
+skidmark_commit_strip_segment
+skidmark_extrude_vertex
+fx_sun_calc_visibility
+cam_chase_update
+skidmark_update_car
+track_anim_props_update_audio
+actor_collide_pair *
+car_update_draft_meter
+race_render_frame
+car_powerup_update
+car_fx_orbit_step *
+phys_box_test_walls
+dyn_shadow_set_cam_res
+phys_box_resolve_contacts
+ai_update_path_lookahead
+shadow_cull_sphere
+dyn_shadow_render_pass
+camera_build_view_matrix
+car_collide_resolve
+race_calc_progress_delta
+camera_set_screen
+track_wall_intersect_edge
+race_update_car_progress
+math_build_screen_mtx
+math_build_perspective_mtx
+prim_set_viewport *
+script_timers_tick
+spr_vif_submit_batch_c
+dyn_shadow_render_obj
+tex_bank_get *
+fx_particle_step_vec3_clamp
+tex_bank_find_by_id
+minimap_build_rect_quads
+hud_tach_draw_rpm_arc
+cam_director_render_screen_fx
+car_update_wheel_offset_ramp
+util_mem_set
+dyn_shadow_select_lod
+car_fx_emit_glow_burst
+camera_build_lookat_basis
+race_dist_to_nearest_player
+ai_update_stunt_timers
+car_mesh_submit_base
+decal_strip_pack_vif
+camera_set_pixel_aspect
+track_grid_raycast_walls
+camera_set_fov
+decal_render_setup
+spr_vif_set_gif_eop *
+cam_resolve_world_collision
+fx_glare_step_oscillators
+gfx_render_screen_feedback_quad
+text_flush_queued
+fx_spark_sweep_dead
+cam_director_is_car_visible *
+fx_emitters_cull_visible
+hud_format_two_digits
+phys_solve_wall_contacts
+fx_spark_update_all
+gfx_render_frame_overlay
+race_sim_update_frame
+gfx_screen_fx_render
+car_submit_visual_mesh
+phys_box_transform_corners
+camera_begin_viewport_scissor
+fx_spark_render_all
+skidmark_evict_oldest
+audio_update_listeners
+fx_emitters_update_all
+dyn_shadow_adjust_splitscreen_range
+audio_cmd_3d_channel
+ai_vehicle_update_path
+text_set_flags *
+text_set_font *
+util_mem_copy
+hud_format_time
+hud_get_player_mode *
+text_set_scale_xy
+race_update_timing_and_pause
+skidmark_append_quad
+spawner_update_all
+minimap_draw_track_outline
+gs_ot_finalize_layer
+replay_record_inputs
+hud_draw_player_alerts
+fx_sun_blit_zbuf_patch
+hud_render_player_overlay
+text_set_clip_rect
+gfx_begin_world_pass
+hud_update_player_telemetry
+hud_begin_player_pass
+dyn_shadow_reset_count
+car_process_player_input
+camera_build_proj_guard
+camera_build_proj_main
+audio_cmd_alloc
+camera_build_proj_clip
+hud_draw_timers
+render_set_gs_bitblt
+audio_iop_pump_queue
+hud_sprite_step_tween
+camera_rebuild
+prim_set_viewport_from_cam
+dyn_shadow_clear_rt
+actor_traffic_update
+race_present_and_profile_frame
+fx_render_all_subsystems
+actor_car_dispatch
+cam_race_update_slot
+race_check_pause_and_finish
+audio_iop_sif_handler
+stream_chunk_release_drain
+cam_director_update_fx
+debris_render_all
+hud_format_racer_gap
+gfx_begin_viewport_pass
+race_update_player_car
+scene_set_camera_and_lod
+audio_iop_enqueue
+ai_vehicle_integrate_angles
+race_poll_player_inputs
+spr_vif_init_slot_flags
+gfx_flush_viewport_scissor
+stream_pump_queues
+text_set_clip_from_cam
+race_calc_gap_dist_time
+minimap_draw_rect_quads
+audio_poll_iop_reply
+fx_sun_readback_zbuf_patch
+gs_ot_set_layer_offset
+track_update_env_phase
+hud_draw_race_pos
+hud_update_score_popup
+hud_write_ascii_digit
+minimap_render_player
+audio_submit_cmd_buffer
+skidmark_sys_update
+timer_get_ticks
+timer_elapsed
+actor_traffic_dispatch
+audio_3d_channel_update
+hud_player_update_and_draw
+env_rt_render_overlay
+phys_apply_contact_impulse
+hud_anim_mgr_update_pulse_colors
+spr_vif_noop_e
+spr_vif_noop_f
+track_curve_get_point
+cam_director_update_all
+actor_static_dispatch

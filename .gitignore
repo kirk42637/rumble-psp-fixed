@@ -1,0 +1,36 @@
+# Clon aparte de la decomp (tiene su propio git)
+decomp/
+
+# Configuración local con rutas de la máquina
+config.toml
+
+# Archivos del juego y salidas de compilación: nunca se commitean
+*.elf
+*.ELF
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.cue
+*.img
+*.rvd
+*.PBP
+*.pbp
+*.prx
+*.IRX
+*.irx
+*.at3
+*.AT3
+*.wav
+*.bmp
+*.png
+RUMBLEPSP/
+SLUS_*
+*.full
+work/
+build/
+
+# Entornos
+.venv/
+venv/
+__pycache__/
