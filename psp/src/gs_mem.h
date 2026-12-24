@@ -26,6 +26,11 @@ typedef struct {
 extern gs_mem_stats_t gs_mem_stats;
 extern u32 gs_mem_gen;   /* cambia cuando se descarta una textura o una paleta ya entregada */
 
+/* Memoria de video libre: detrás de los tres cuadros, el Z y la silueta de la sombra (gs_psp.c, presenta.inc). */
+#define GS_VRAM_FREE (512 * 272 * 14 + 128 * 128 * 4)
+void gs_mem_frame(int ready);
+void gs_mem_pools(u32 *o);   /* KB: video usada, video total, RAM usada, RAM total; texturas pedidas en video y en RAM */
+
 /* Registros de transferencia 0x50-0x53 (BITBLTBUF, TRXPOS, TRXREG, TRXDIR). */
 void gs_mem_reg(u32 reg, u64 v);
 /* Datos de un paquete GIF IMAGE. */

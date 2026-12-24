@@ -82,9 +82,12 @@ This is configuration 1. In configuration 2, L is stunt and R is power-up 1; in 
 
 ## What is missing
 
-- **Speed:** the goal is 30 FPS. Of the five tracks measured on the console, four average between 28 and 30, with drops, and True Grits
-  between 23 and 24.
-- The first moments of each race stutter.
+- **Speed:** the goal is a steady 30 FPS. On a PSP-2000, True Grits, the heaviest track measured, averages 30 FPS with short drops to 24.
+  The other track measured (JT2) stays at 30. Other tracks and PSP models have not been measured with this version.
+- The first moment of each race still has a short hitch.
+- Sleep mode during a race has not been tested on a console. If the game freezes after waking up or when it reaches the first menu,
+  delete `rumble_me.prx` from the game folder: it runs without it, a bit slower.
+- Odd sound was heard once during a race and has not come back. If it happens to you, send your `log.txt`.
 - "2 Players" does not work: it asks for a second controller.
 - A championship in progress is not saved, same as in the original.
 
@@ -104,7 +107,8 @@ This repository has what makes it run on the PSP: graphics, sound, controls, sav
 
 ## License and notice
 
-The code in this repository is under the [MIT](LICENSE) license. That license does not cover the game or the decompilation, which are not
+The code in this repository is under the [MIT](LICENSE) license. The Media Engine boot code is based on work by mcidclan,
+also MIT (notice in `psp/me`). That license does not cover the game or the decompilation, which are not
 included and belong to their owners.
 
 Rumble Racing and its trademarks belong to Electronic Arts. This project is not affiliated with or endorsed by Electronic Arts or Sony. It

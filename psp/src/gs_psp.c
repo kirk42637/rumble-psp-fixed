@@ -16,11 +16,13 @@
 #include <stdlib.h>
 #include "platform.h"
 #include "gs_mem.h"
+#include "snd_me.h"
 
 
 extern unsigned char ps2_image[];
 extern unsigned char psp_spr[];
 extern unsigned int psp_gp_base;
+void psp_vram_check(void);   /* main.c */
 extern volatile unsigned int psp_frame;
 extern volatile int psp_stage, psp_in_race;   /* main.c: muestras para cuelgues */
 
@@ -324,6 +326,8 @@ static void list_restart(void) {
     st.list_restarts++;
 }
 
+extern int psp_geo_hide;   /* geo.inc */
+void psp_geo_frame(void);
 #include "presenta.inc"
 
 /* gs_mem.c va a reutilizar la memoria de las texturas: el GE tiene que terminar con las que ya se dibujaron. */
@@ -1571,6 +1575,8 @@ static inline void feed(const u32 *t, const u32 *data, u32 qwc, int tte) {
     }
 }
 
+int psp_can_hide(void) { return g_par && !g_two && g_ps2_h != 448; }
+
 void psp_dma_chain(u32 tadr, int tte) {
     const u32 *stack[4];
     int sp = 0;
@@ -1692,10 +1698,17 @@ void gs_ot_kick(void) {
     }
     tw = sceKernelGetSystemTimeLow() - tw;
     psp_prof[5] += tw;
+    const u8 scene = *(u8 *)(psp_gp_base + 0xAF4);
+    psp_vram_check();
+    snd_me_frame(scene == 4);
+    extern void psp_inner_check(void);   /* interna.c */
+    psp_inner_check();
+    gs_mem_frame(scene == 4 || scene == 13);   /* 13: resultados, encima de la carrera */
     memset(&st, 0, sizeof st);
     sceGuStart(GU_DIRECT, g_list);
     list_cached((u32 *)g_list);
     present_begin();
+    psp_geo_frame();
     GE_HOLD(1);
     /* solo la profundidad: la PS2 no borra el color y las pantallas de carga dibujan el fondo una vez y luego la barra */
     sceGuScissor(0, 0, SCR_W, SCR_H);
@@ -1907,6 +1920,9 @@ void gs_ot_kick(void) {
                 "reinicios %u | formatos subidos%s | dibujados%s", g_frame, gs_mem_stats.uploads,
                 gs_mem_stats.image_bytes >> 10, gs_mem_stats.local_copies, gs_mem_stats.stores, gs_mem_stats.binds,
                 gs_mem_stats.decoded, gs_mem_stats.invalidated, gs_mem_stats.pool_resets, pu, pd);
+        u32 po[6];
+        gs_mem_pools(po);
+        psp_log("texmem: video %u/%u KB, RAM %u/%u KB | pedidas en video %u, en RAM %u", po[0], po[1], po[2], po[3], po[4], po[5]);
     }
     /* en PS2 el handler de fin de DMA baja esta bandera */
     *(u32 *)(ps2_image + (0x001F08D0 - PS2_IMAGE_BASE)) = 0;

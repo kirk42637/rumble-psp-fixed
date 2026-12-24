@@ -568,6 +568,26 @@ static inline void new_seen(u32 f, u32 qwc) {
     g_new_qw += qwc;
 }
 
+/* Una escena entera nueva (la partida): reconocer las mallas toma dos cuadros, y dibujarlos por el camino largo
+ * cuesta unos 150 ms cada uno en la consola. Esos dos no se dibujan: sigue en pantalla el anterior y el tercero sale ya convertido.
+ * Con más de HIDE_QW sin ver y casi ninguna malla en el cuadro anterior, se deja de dibujar lo nuevo. */
+#define HIDE_QW 5000
+int psp_can_hide(void);   /* gs_psp.c */
+int psp_geo_hide;         /* este cuadro no se muestra */
+static u32 g_hide_first, g_hide_qw, g_hide_last, g_hide_blk, g_hide_prev;   /* blk: bloques convertidos dibujados */
+void psp_geo_frame(void) {   /* al empezar cada cuadro */
+    const u32 f = psp_frame_count();
+    g_hide_qw = 0; g_hide_prev = g_hide_blk; g_hide_blk = 0;
+    if (psp_geo_hide && f - g_hide_first >= 2) { psp_geo_hide = 0; g_hide_last = f; }
+}
+static void hide_count(u32 f, u32 qwc) {
+    if (psp_geo_hide || (g_hide_qw += qwc) <= HIDE_QW || g_hide_prev > 7 || !psp_can_hide()) return;
+    psp_geo_hide = 1;
+    g_hide_first = f;
+    static int said;
+    if (said++ < 12) psp_log("geo: escena nueva en el cuadro %u: se prepara sin mostrarla", f + 1);
+}
+
 static u32 geo_sample(const u32 *p, u32 nw) {
     u32 h = geo_sum(p, 16), st = nw / 8 | 1;
     for (u32 i = 16; i < nw; i += st) h = (h ^ p[i]) * 0x01000193u;
@@ -608,20 +628,21 @@ static __attribute__((noinline)) int geo_new(const u32 *p, u32 qwc) {
     if (!s) {
         new_seen(f, qwc);
         *old = (GSeen){ (u32)p, qwc, geo_sample(p, nw), f, 1, 0 };
-        return 0;
+        hide_count(f, qwc);
+        return psp_geo_hide;
     }
-    if (s->frame == f) return 0;
-    if (s->no > 0) { s->no--; s->frame = f; return 0; }   /* descartado: se vuelve a mirar mucho después */
+    if (s->frame == f) return psp_geo_hide;
+    if (s->no > 0) { s->no--; s->frame = f; return psp_geo_hide; }   /* descartado: se vuelve a mirar mucho después */
     s->frame = f;
     new_seen(f, qwc);
     if (s->n < 4) {
         u32 h = geo_sample(p, nw);
-        if (h != s->h || qwc != s->qwc) { s->h = h; s->qwc = qwc; s->n = 1; return 0; }
-        if (g_burst && s->n < 2) s->n = 2;   /* dos cuadros iguales por la muestra y un tercero entero */
-        if (++s->n == 3 && !geo_scan(p, nw)) { s->no = 600; s->n = 0; return 0; }
-        if (g_burst) s->n = 4;
+        if (h != s->h || qwc != s->qwc) { s->h = h; s->qwc = qwc; s->n = 1; return psp_geo_hide; }
+        if ((g_burst || psp_geo_hide) && s->n < 2) s->n = 2;   /* dos cuadros iguales por la muestra y un tercero entero */
+        if (++s->n == 3 && !geo_scan(p, nw)) { s->no = 600; s->n = 0; return psp_geo_hide; }
+        if (g_burst || psp_geo_hide) s->n = 4;
         if (s->n == 4) s->h = geo_sum(p, nw);
-        return 0;
+        return psp_geo_hide;
     }
     return geo_convert(s, p, qwc, f, nw);
 #else
@@ -631,7 +652,7 @@ static __attribute__((noinline)) int geo_new(const u32 *p, u32 qwc) {
 #ifdef VU1_REC
 static __attribute__((noinline)) int geo_convert(GSeen *s, const u32 *p, u32 qwc, u32 f, u32 nw) {
     if (f != g_conv_frame) { g_conv_frame = f; g_conv_qw = 0; }
-    if (g_conv_qw > (g_burst ? 60000 : 6000)) return 0;   /* unos 3000 vértices por cuadro: sin tirones al empezar la carrera */
+    if (g_conv_qw > (f == g_hide_last ? ~0u : g_burst ? 60000 : 6000)) return 0;   /* unos 3000 vértices por cuadro: sin tirones al empezar la carrera */
     if (s->qwc != qwc || geo_sum(p, nw) != s->h) { s->n = 0; s->h = 0; return 0; }
     g_conv_qw += qwc;
     memset(&g_rec, 0, sizeof g_rec);
@@ -1154,7 +1175,7 @@ static __attribute__((noinline)) void geo_draw(u32 *b) {
         ok = 0;
     }
     psp_ge_use(b, b[GH_WORDS] * 4);
-    g_gs.blk++;
+    g_gs.blk++; g_hide_blk++;
     static u32 frame;
     if (frame != psp_frame_count()) { frame = psp_frame_count(); g_view_ok = 0; }   /* la lógica del juego también usa la VFPU */
     g_d.b = b; g_d.pc = pc;

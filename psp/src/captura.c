@@ -101,6 +101,10 @@ void psp_capture(unsigned int buf) {
     }
     if (psp_photo) {
         psp_photo = 0;
+#ifdef SND_DIAG
+        extern void snd_diag_wav(void);
+        snd_diag_wav();
+#endif
         photo(fb);
         return;
     }

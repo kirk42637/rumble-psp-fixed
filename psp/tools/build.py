@@ -298,7 +298,7 @@ def main():
     say("4/5 Linking")
     steps(log, env, ("link", HERE / "link_game.py", "--decomp", decomp, "--out", build))
     say("5/5 Copying the result")
-    for name in ("EBOOT.PBP", "rumble_crash.prx"):
+    for name in ("EBOOT.PBP", "rumble_crash.prx", "rumble_vram.prx", "rumble_me.prx"):
         shutil.copy(build / "gen" / name, final)
     (final.parent / "README.txt").write_text(README, "utf-8")
     say(f"\nDone: {final}\nCopy it to PSP/GAME on your Memory Stick.")

@@ -2,6 +2,7 @@
  * de SIF para las funciones de audio de la decomp. Sin módulo, sin memoria o sin canal, el juego sigue mudo. */
 #include "snd_irx.h"
 #include "snd_spu.h"
+#include "snd_me.h"
 #include "platform.h"
 #include <pspkernel.h>
 #include <pspaudio.h>
@@ -170,9 +171,13 @@ static int mix_thread(SceSize args, void *argp) {
     for (int k = 0;; k ^= 1) {
         for (int j = 0; j < OUT_N; j += 2 * BLK) {
             unsigned int t = sceKernelGetSystemTimeLow(), u;
-            if (spu_mix(lo, BLK))
+            int irq = snd_me_block(out[k] + 2 * j, BLK);
+            if (irq < 0) {
+                irq = spu_mix(lo, BLK);
+                spu_up2(lo, out[k] + 2 * j, BLK);
+            }
+            if (irq)
                 snd_irx_spu_irq();
-            spu_up2(lo, out[k] + 2 * j, BLK);
             u = sceKernelGetSystemTimeLow();
             snd_irx_tick();
             g_tick_us += sceKernelGetSystemTimeLow() - u;
@@ -254,6 +259,7 @@ static void stats(void) {
             spu_kon_count, g_cuts, g_irx_us / f, snd_irx_ticks - ticks, g_tick_us / (snd_irx_ticks - ticks + !(snd_irx_ticks - ticks)),
             snd_irx_unknown, snd_irx_faults, run / (span / 100), run / (span / 1000) % 10,
             spu_rv_mode, spu_rv_us / n);
+    snd_me_log();
     spu_rv_us = 0;
     ticks = snd_irx_ticks;
     g_mix_us = g_tick_us = g_mix_n = g_mix_max = 0;

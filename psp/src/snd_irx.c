@@ -270,6 +270,8 @@ static void leave(void) {
     } while (g_irq_wait);
 }
 
+int snd_irx_idle(void) { return !g_busy; }
+
 void snd_irx_spu_irq(void) {
     if (g_busy)
         g_irq_wait = 1;

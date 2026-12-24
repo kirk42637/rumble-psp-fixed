@@ -175,6 +175,11 @@ static void region_blocks(u32 psm, u32 bp, u32 bw, u32 x, u32 y, u32 w, u32 h, u
 #define POOL_WORDS (3 * 1024 * 1024 / 4)
 static u32 __attribute__((aligned(64))) g_pool[POOL_WORDS];
 static u32 g_pool_used;
+/* Antes de esa reserva se llena la memoria de video que sobra: 80 KB detrás del tercer buffer y, si la consola abre los 4 MB
+ * (PSP-2000 en adelante, psp/vram), también los 2 de arriba. Lo que el GE lee de ahí no pasa por el bus de la CPU. */
+#define VPOOL ((u32 *)(0x04000000u + GS_VRAM_FREE))
+static u32 g_vpool_words = (0x200000 - GS_VRAM_FREE) / 4, g_vpool_used;
+static u32 g_bind_v, g_bind_r;   /* texturas pedidas que estaban en video y en RAM (un cuadro de cada PROF_EVERY) */
 
 typedef struct {
     u64 key;           /* TEX0 sin TCC/TFX/CLD */
@@ -232,8 +237,27 @@ static void cache_reset(void) {
     psp_ge_drain();   /* el GE puede estar leyendo lo que se va a pisar */
     gs_mem_gen++;
     g_tex_n = 0;
-    g_pool_used = 0;
+    g_pool_used = g_vpool_used = 0;
     gs_mem_stats.pool_resets++;
+}
+
+/* Al empezar un cuadro, con el GE ya detenido. ready: la escena terminó de cargar; se vacía todo para que las texturas que se
+ * usan ahora, y no las de la pantalla anterior, ocupen la memoria de video. */
+void gs_mem_frame(int ready) {
+    static int was = 1, vram = -1;
+    extern int psp_vram_4mb;   /* main.c; cambia al volver de reposo */
+    if (vram != psp_vram_4mb) {
+        vram = psp_vram_4mb;
+        g_vpool_words = ((vram & 1 ? 0x400000 : 0x200000) - GS_VRAM_FREE) / 4;
+        cache_reset();
+    } else if (ready && !was && g_tex_n)
+        cache_reset();
+    was = ready;
+}
+void gs_mem_pools(u32 *o) {
+    o[0] = g_vpool_used / 256; o[1] = g_vpool_words / 256; o[2] = g_pool_used / 256; o[3] = POOL_WORDS / 256;
+    o[4] = g_bind_v; o[5] = g_bind_r;
+    g_bind_v = g_bind_r = 0;
 }
 
 /* Color de la CLUT para el índice i (CSM1: 16x16 con los bloques de 8 intercambiados; T4 usa CSA). */
@@ -331,6 +355,7 @@ const gs_tex_t *gs_tex_get(u64 tex0, u32 texa, u32 mxl, u64 miptbp1) {
         k = 1;
     }
     if (t) psp_prof[4] += (sceKernelGetSystemTimeLow() - t) * k;
+    if (psp_prof_on == 1 && r) *((u32)b->t.data < 0x08000000u ? &g_bind_v : &g_bind_r) += 1;
     return r ? &b->t : 0;
 }
 
@@ -459,14 +484,19 @@ static int gs_tex_get_(u64 tex0, u32 texa, gs_tex_t *out) {
         psp_log("tex: nueva #%d psm %02x tbp %x tbw %u %ux%u (psp %ux%u) cbp %x cpsm %x | caché %d, pool %u/%u",
                 g_tex_n, psm, tbp, tbw, tw, th, w, h, cbp, cpsm, g_tex_n, g_pool_used, POOL_WORDS);
     }
-    if (g_tex_n >= TEX_MAX || g_pool_used + need > POOL_WORDS)
+    if (g_tex_n >= TEX_MAX || (g_vpool_used + need > g_vpool_words && g_pool_used + need > POOL_WORDS))
         cache_reset();
     if (need > POOL_WORDS)
         return 0;
     g_tex_hint[hash] = g_tex_n;
     TexEnt *e = &g_tex[g_tex_n++];
-    e->data = &g_pool[g_pool_used];
-    g_pool_used += need;
+    if (g_vpool_used + need <= g_vpool_words) {
+        e->data = VPOOL + g_vpool_used;
+        g_vpool_used += need;
+    } else {
+        e->data = &g_pool[g_pool_used];
+        g_pool_used += need;
+    }
     e->key = key; e->texa = texa;
     e->w = w; e->h = h; e->stride = stride; e->shift = shift; e->indexed = indexed;
     region_blocks(psm, tbp, tbw ? tbw : 1, 0, 0, tw, th, &e->b0, &e->b1);
@@ -842,11 +872,12 @@ int sceGsExecStoreImage(u64 *pk, void *dst) {
 #ifdef GU_CHECK
 /* La textura debe caer entera dentro de la reserva, y la paleta dentro de la suya. */
 int tex_bad(const gs_tex_t *t) {
-    const u32 *e = g_pool + POOL_WORDS;
+    const int v = (u32)t->data < 0x08000000u;
+    const u32 *b = v ? VPOOL : g_pool, *e = b + (v ? g_vpool_words : POOL_WORDS);
     if (t->data == 0) return 0;   /* silueta de la sombra */
-    if (t->data < g_pool || (u8 *)t->data + (u32)t->stride * 4 / (!t->clut ? 1 : t->clut_n == 16 ? 8 : 4) * ((t->h + 7) & ~7) > (u8 *)e || ((u32)t->data & 15)) return 1;
+    if (t->data < b || (u8 *)t->data + (u32)t->stride * 4 / (!t->clut ? 1 : t->clut_n == 16 ? 8 : 4) * ((t->h + 7) & ~7) > (u8 *)e || ((u32)t->data & 15)) return 1;
     for (int l = 1; l < t->levels; l++)
-        if (t->mip[l - 1] < g_pool || t->mip[l - 1] >= e || ((u32)t->mip[l - 1] & 15) || !t->mip_stride[l - 1]) return 2;
+        if (!t->mip[l - 1] || ((u32)t->mip[l - 1] & 15) || !t->mip_stride[l - 1]) return 2;
     return t->clut && ((u8 *)t->clut < (u8 *)g_clut || (u8 *)t->clut >= (u8 *)(g_clut + CLUT_MAX) || ((u32)t->clut & 15));
 }
 #endif

@@ -9,6 +9,7 @@
  * Un hilo lee, otro toca el sonido y el del juego muestra el cuadro que toca según el sonido: si algo se atrasa, se saltan
  * cuadros y el sonido no se corta. La memoria sale del heap del juego y se devuelve antes de volver. */
 #include "platform.h"
+#include "snd_me.h"
 #include <pspkernel.h>
 #include <pspdisplay.h>
 #include <pspctrl.h>
@@ -291,6 +292,10 @@ static void vid_loop(u32v *px, u32v px_size, int skip_ms) {
 
 /* 1 si llegó a callar el juego para mostrarlo. */
 static int vid_play(const char *path) {
+    if (snd_me_taken()) {   /* sceJpeg corre en el Media Engine, que ahora mezcla el sonido */
+        psp_log("video: %s no se repite", path);
+        return 0;
+    }
     unsigned char head[2048] __attribute__((aligned(64)));
     const char *name = path;
     char file[300], base[32];

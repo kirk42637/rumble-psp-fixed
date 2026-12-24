@@ -2,36 +2,78 @@
  * No incluye el ruido ni la modulación de tono: el módulo no los usa. SND_SIN_REVERB quita la reverberación. */
 #include "snd_spu.h"
 #include "snd_irx.h"
+#include "snd_me.h"
+#ifdef SND_ME
+#undef ME_PUSH
+#define ME_PUSH(op, a, b) ((void)0)
+#endif
 #include <string.h>
+#if defined(__psp__) && !defined(SND_ME)
+void sceKernelDcacheWritebackRange(const void *p, unsigned int size);
+#endif
 
-spu_voice spu_v[48];
-volatile unsigned int spu_kon_count;
-unsigned int spu_rv_us;
-int spu_rv_mode;
-
-static u8_t *g_ram;
-static unsigned int g_mvol[2][2], g_avol[2][2];     /* [núcleo][izq/der] */
-static unsigned int g_vmix[2][2];                   /* máscaras VMIXL/VMIXR */
-static volatile unsigned int g_endx[2];
-static unsigned int g_irqa[2], g_tsa[2];
-static u8_t g_irq_on[2];
-static unsigned int g_mmix, g_vmixe;    /* núcleo 1: qué entra al mezclador y qué voces van a la reverberación */
-static int g_evol[2];                   /* volumen de la reverberación, Q15 */
-static volatile u8_t g_rv_on;           /* habilitada por el módulo */
-static volatile u32_t g_rv_want;        /* modo | retardo << 8 | realimentación << 16 */
-static int g_irq_hit;
+#ifndef SND_ME
+spu_state spu_st;
+#endif
+#define ST SPU_ST
+#define g_ram ST.ram
+#define g_mvol ST.mvol
+#define g_avol ST.avol
+#define g_vmix ST.vmix
+#define g_endx ST.endx
+#define g_irqa ST.irqa
+#define g_tsa ST.tsa
+#define g_irq_on ST.irq_on
+#define g_mmix ST.mmix
+#define g_vmixe ST.vmixe
+#define g_evol ST.evol
+#define g_rv_on ST.rv_on
+#define g_rv_want ST.rv_want
+#define g_irq_hit ST.irq_hit
+#define g_slot_of ST.slot_of
+#define g_on ST.on
+#define g_nslots ST.nslots
+#define g_hand ST.hand
+#define g_mark ST.mark
+#define g_page_of ST.page_of
+#define g_used ST.used
+#define g_loud ST.loud
+#define g_half_h ST.half_h
+#define g_half_on ST.half_on
+#define g_sub ST.sub
+#define g_core ST.core
+#define g_rv_now ST.rv_now
+#define g_rv_pos ST.rv_pos
+#define g_rv_mode ST.rv_kind
+#define g_rv_quiet ST.rv_quiet
+#define g_rv_d1 ST.rv_d1
+#define g_rv_d2 ST.rv_d2
+#define g_rv_fb ST.rv_fb
+#define g_rv_last ST.rv_last
+#define g_rv ST.rv
+#define g_slots ((cache_slot *)ST.slots)
 
 /* Lo que la mezcla toca en cada muestra va en la memoria interna de la PSP (16 KB en 0x00010000, tan rápida como la caché):
  * no hay fallos de caché ni se le quita caché al juego. El sonido usa los 9 KB finales; lo demás está libre. */
-#define MAX_N 256           /* muestras por bloque */
+#define MAX_N SPU_MAX_N
 typedef struct {
     int acc[2 * MAX_N];
     int half[MAX_N];                /* voces de poca frecuencia, a 11025 Hz */
     short bell[128][4];
     short buf[MAX_N * 9];           /* con el tono más alto (0x3FFF) hacen falta 2270 */
 } spu_hot;
-#ifdef __psp__
-#define HOT ((spu_hot *)0x00011C00)
+#if defined(SND_ME)
+#define HOT ((spu_hot *)ME_HOT)
+#elif defined(__psp__)
+static spu_hot *g_hot_p = (spu_hot *)0x00011C00;
+#define HOT g_hot_p
+/* Con la mezcla en el Media Engine esa memoria es para el código del dibujo (interna.c): si la CPU vuelve a mezclar, usa RAM. */
+void spu_hot_to_ram(void) {
+    static spu_hot ram __attribute__((aligned(64)));
+    if (g_hot_p == &ram) return;
+    memcpy(&ram, g_hot_p, sizeof ram);
+    g_hot_p = &ram;
+}
 #else
 static spu_hot g_hot __attribute__((aligned(64)));
 #define HOT (&g_hot)
@@ -40,21 +82,12 @@ typedef char hot_fits[sizeof(spu_hot) <= 0x2400 ? 1 : -1];
 #define g_bell HOT->bell
 #define g_half HOT->half
 
-#define PAGE 1024
+#define PAGE SPU_PAGE
 #define NO_SLOT 255
-#define SEEN 254     /* sin hueco, pero ya se leyó hasta el bloque que dice la marca */
-static volatile u32_t g_slot_of[SPU_RAM_SIZE / PAGE];   /* marca << 8 | hueco */
-static volatile u8_t g_on[48];      /* voces que pueden estar sonando: evita leer las 48 en cada bloque */
+#define SEEN SPU_SEEN     /* sin hueco, pero ya se leyó hasta el bloque que dice la marca */
 
-void spu_init(unsigned char *ram) {
-    g_ram = ram;
-    memset(spu_v, 0, sizeof spu_v);
-    memset(ram, 0, SPU_RAM_SIZE);
-    memset(HOT, 0, sizeof *HOT);
-    memset((void *)g_on, 0, sizeof g_on);
-    for (unsigned int i = 0; i < SPU_RAM_SIZE / PAGE; i++)
-        g_slot_of[i] = NO_SLOT;
-    /* Filtro del SPU2 (una campana de 4 muestras). B-spline cúbica: difiere de su tabla en menos de 4 %. */
+/* Filtro del SPU2 (una campana de 4 muestras). B-spline cúbica: difiere de su tabla en menos de 4 %. */
+static void bell_init(void) {
     for (int i = 0; i < 128; i++) {
         int t = i, u = 128 - i;
         g_bell[i][0] = u * u * u / 3072;                                   /* suma 4096 */
@@ -62,6 +95,18 @@ void spu_init(unsigned char *ram) {
         g_bell[i][1] = (4 * 2097152 - 6 * t * t * 128 + 3 * t * t * t) / 3072;
         g_bell[i][2] = 4096 - g_bell[i][0] - g_bell[i][1] - g_bell[i][3];
     }
+}
+
+void spu_init(unsigned char *ram) {
+    g_ram = ram;
+    memset(spu_v, 0, sizeof spu_v);
+    memset(ram, 0, SPU_RAM_SIZE);
+    memset(HOT, 0, sizeof *HOT);
+    ST.quiet = 4;
+    memset((void *)g_on, 0, sizeof g_on);
+    for (unsigned int i = 0; i < SPU_RAM_SIZE / PAGE; i++)
+        g_slot_of[i] = NO_SLOT;
+    bell_init();
     for (int c = 0; c < 2; c++) {
         g_mvol[c][0] = g_mvol[c][1] = g_avol[c][0] = g_avol[c][1] = 0;
         g_vmix[c][0] = g_vmix[c][1] = 0xFFFFFF;
@@ -87,6 +132,7 @@ static spu_voice *voice_of(unsigned int e) {
 }
 
 void spu_set_param(unsigned int e, unsigned int v) {
+    ME_PUSH(ME_PARAM, e, v);
     spu_voice *p = voice_of(e);
     int c = E_CORE(e);
     switch ((e >> 8) & 0xFF) {
@@ -141,6 +187,7 @@ static void key_on(spu_voice *p) {
 }
 
 void spu_set_switch(unsigned int e, unsigned int v) {
+    ME_PUSH(ME_SWITCH, e, v);
     int c = E_CORE(e);
     v &= 0xFFFFFF;
     switch ((e >> 8) & 0xFF) {
@@ -170,6 +217,7 @@ unsigned int spu_get_switch(unsigned int e) {
 }
 
 void spu_set_addr(unsigned int e, unsigned int v) {
+    ME_PUSH(ME_ADDR, e, v);
     spu_voice *p = voice_of(e);
     switch ((e >> 8) & 0xFF) {
     case 0x1E: g_tsa[E_CORE(e)] = v; break;
@@ -195,6 +243,7 @@ unsigned int spu_get_addr(unsigned int e) {
 
 /* Atributo 1: habilitar la reverberación. 2: habilitar la IRQ del núcleo. */
 void spu_set_core_attr(unsigned int e, unsigned int v) {
+    ME_PUSH(ME_ATTR, e, v);
     if (e == 3)
         g_rv_on = v != 0;
     if ((e & ~1u) == 4)
@@ -205,6 +254,11 @@ void spu_write(unsigned int a, const void *src, unsigned int n) {
     if (a >= SPU_RAM_SIZE || n > SPU_RAM_SIZE - a || !n)
         return;
     memcpy(g_ram + a, src, n);
+#if defined(__psp__) && !defined(SND_ME)
+    if (snd_me_on)
+        sceKernelDcacheWritebackRange(g_ram + a, n);
+#endif
+    ME_PUSH(ME_WRITE, a, n);
     ORDEN();
     for (unsigned int p = a / PAGE; p <= (a + n - 1) / PAGE; p++)
         g_slot_of[p] = NO_SLOT;
@@ -217,7 +271,11 @@ void spu_read(unsigned int a, void *dst, unsigned int n) {
 
 #ifdef SND_HOST     /* cuenta de trabajo para la prueba en PC */
 unsigned int spu_work[8];   /* muestras: mudas, directas, lineales, campana, con dos lados distintos; bloques: decodificados, copiados */
+#ifdef SND_ME
+#define WORK(i, n) ((void)0)
+#else
 #define WORK(i, n) (spu_work[i] += (n))
+#endif
 #else
 #define WORK(i, n) ((void)0)
 #endif
@@ -260,16 +318,11 @@ typedef struct {
 } __attribute__((aligned(64))) cache_block;
 typedef cache_block cache_slot[PAGE / 16];
 
-static cache_slot *g_slots;
-static int g_nslots, g_hand;
-static u32_t g_mark;
-static u16_t g_page_of[SEEN];
-static u8_t g_used[SEEN];
 
 void spu_cache(void *mem, unsigned int size) {
     unsigned int skip = -(__SIZE_TYPE__)mem & 63;
     int n = size < skip ? 0 : (size - skip) / sizeof(cache_slot);
-    g_slots = (cache_slot *)((char *)mem + skip);
+    ST.slots = (char *)mem + skip;
     g_nslots = n > SEEN ? SEEN : n;
     for (unsigned int i = 0; i < SPU_RAM_SIZE / PAGE; i++)
         g_slot_of[i] = NO_SLOT;
@@ -420,6 +473,7 @@ static void voice_off(spu_voice *p) {
 }
 
 void spu_silence(void) {
+    ME_PUSH(ME_SILENCE, 0, 0);
     for (int i = 0; i < 48; i++)
         voice_off(&spu_v[i]);
 }
@@ -438,12 +492,10 @@ int spu_active(void) {
 #define g_quiet 1
 #define HALF_MAX 0
 #else
-static int g_quiet = 4;     /* lo que queda 42 dB por debajo de la voz más fuerte no se oye: solo avanza (mínimo -66 dB) */
+#define g_quiet ST.quiet     /* lo que queda 42 dB por debajo de la voz más fuerte no se oye: solo avanza (mínimo -66 dB) */
 #define HALF_MAX 0x9000     /* las voces de hasta 12400 Hz se mezclan a 11025 y suben todas juntas */
 #endif
 #define QUIET g_quiet
-static int g_loud;
-static int g_half_h[2][3], g_half_on;
 
 #ifdef __psp__
 #define MAC4(a, s, k)                                                                \
@@ -496,8 +548,6 @@ static __attribute__((noinline)) u32_t mix_run(const short *src, u32_t pos, u32_
 
 #define BELL_MAX 0xC000
 
-static int g_sub[MAX_N / SPU_SUB];   /* pasos de 48000 Hz de cada tramo del bloque */
-static int g_core[2][2];            /* volumen de cada núcleo hasta la salida */
 
 static void mix_voice(spu_voice *p, int c, int bit, int *acc, int n, int full) {
     u32_t step = (u32_t)(((unsigned long long)p->pitch * (u32_t)(16.0 * 65536.0 * 48000.0 / SND_RATE)) >> 16);
@@ -602,6 +652,11 @@ static void add_half(int *acc, int n) {
 #define RV_DIV 4
 #endif
 #define RV_BASE 0x1E8000u
+#ifdef SND_ME
+#define RV_RING ((short *)ME_RING)
+#else
+#define RV_RING ((short *)(g_ram + RV_BASE))
+#endif
 #define RV_FRAMES ((SPU_RAM_SIZE - RV_BASE) / 4)    /* eco: pares izq/der */
 #define RV_N 16384                                  /* red: muestras, más una copia del principio al final */
 #define RV_M (MAX_N / RV_DIV)
@@ -610,6 +665,7 @@ static void add_half(int *acc, int n) {
 
 enum { APF1, APF2, WALL = 7, V1 = 8, V2, LSAME, RSAME, LC1, RC1, LC2, RC2, DLSAME, DRSAME, LDIFF, RDIFF, LC3, RC3, LC4, RC4,
        DLDIFF, DRDIFF, LA1, RA1, LA2, RA2, RV_REGS };
+typedef char rv_regs_ok[RV_REGS == SPU_RV_REGS ? 1 : -1];
 /* Registros del SPU2 para los modos que pide el juego: 1 cuarto, 4 estudio grande, 5 sala. Posiciones en 8 bytes a 24 kHz. */
 static const u16_t k_rv[3][RV_REGS] = {
     { 0x07D, 0x05B, 0x6D80, 0x54B8, 0xBED0, 0x0000, 0x0000, 0xBA80, 0x5800, 0x5300, 0x4D6, 0x333, 0x3F0, 0x227, 0x374, 0x1EF, 0x336,
@@ -619,9 +675,6 @@ static const u16_t k_rv[3][RV_REGS] = {
     { 0x1A5, 0x139, 0x6000, 0x5000, 0x4C00, 0xB800, 0xBC00, 0xC000, 0x6000, 0x5C00, 0x15BA, 0x11BB, 0x14C2, 0x10BD, 0x11BC, 0xDC1, 0x11C0,
       0xDC3, 0xDC0, 0x9C1, 0xBC4, 0x7C1, 0xA00, 0x6CD, 0x9C2, 0x5C1, 0x5C0, 0x41A, 0x274, 0x13A },
 };
-static u32_t g_rv_now, g_rv_pos;
-static int g_rv_mode, g_rv_quiet, g_rv_d1, g_rv_d2, g_rv_fb, g_rv_last[2][3];
-static short g_rv[RV_REGS];     /* ganancias tal cual; posiciones en muestras de la red */
 
 #define CLIP(a) if (a != (short)a) a = a < 0 ? -32768 : 32767
 
@@ -642,14 +695,14 @@ static void rv_setup(void) {
         for (int i = 0; i < RV_REGS; i++)
             g_rv[i] = i < 2 || i > V2 ? k[i] * (8 / RV_DIV) * (SND_RATE / 50) / 960 : k[i];
     }
-    memset(g_ram + RV_BASE, 0, SPU_RAM_SIZE - RV_BASE);
+    memset(RV_RING, 0, SPU_RAM_SIZE - RV_BASE);
     memset(g_rv_last, 0, sizeof g_rv_last);
     g_rv_pos = 0;
     g_rv_quiet = 1 << 20;
 }
 
 static void rv_echo(int *acc, int n) {
-    short *ring = (short *)(g_ram + RV_BASE);
+    short *ring = RV_RING;
     int vl = g_evol[0], vr = g_evol[1], fb = g_rv_fb, any = 0;
     while (n > 0) {
         int w = g_rv_pos, a = w - g_rv_d1, b = w - g_rv_d2, m = n;
@@ -769,7 +822,7 @@ static void rv_up(const short *s, int *o, int c) {
 
 /* Las posiciones están pegadas unas a otras: cada tramo se lee justo antes de que otro lo pise. De ahí el orden. */
 static void rv_net(int *acc) {
-    short *ring = (short *)(g_ram + RV_BASE), *in = HOT->buf, *out = in + 2 * RV_M;
+    short *ring = RV_RING, *in = HOT->buf, *out = in + 2 * RV_M;
     for (int c = 0; c < 2; c++) {
         if (rv_down(acc + c, in + c * RV_M))
             g_rv_quiet = 0;
@@ -823,12 +876,16 @@ static void mix_all(int *acc, int n, int pass) {
 
 void spu_set_reverb(unsigned int core, unsigned int mode, unsigned int delay, unsigned int feedback) {
     if (core == 1)
-        g_rv_want = (mode & 15) | (delay & 127) << 8 | (feedback & 127) << 16;
+{
+        u32_t w = (mode & 15) | (delay & 127) << 8 | (feedback & 127) << 16;
+        ME_PUSH(ME_REVERB, 0, w);
+        g_rv_want = w;
+    }
 }
 
 int spu_mix(short *out, int n) {
     int *acc = HOT->acc;
-    static u32_t rem;
+#define rem ST.rem
     g_irq_hit = 0;
     if (n > MAX_N)
         n = MAX_N;
@@ -868,7 +925,7 @@ int spu_mix(short *out, int n) {
 
 /* Duplica la frecuencia: cada muestra nueva sale de sus 4 vecinas (-1, 9, 9, -1)/16. Dos muestras de retardo. */
 void spu_up2(const short *in, short *out, int n) {
-    static int h[2][3];
+#define h ST.up_h
     for (int c = 0; c < 2; c++) {
         int a = h[c][0], b = h[c][1], d = h[c][2];
         const short *s = in + c;
@@ -883,3 +940,5 @@ void spu_up2(const short *in, short *out, int n) {
         h[c][0] = a; h[c][1] = b; h[c][2] = d;
     }
 }
+#undef h
+#undef rem

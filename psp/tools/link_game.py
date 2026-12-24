@@ -78,7 +78,7 @@ def privileged(elf: Path, env: dict) -> list[str]:
             fn = line.split("<")[1][:-2]
             continue
         c = line.split("\t")
-        if len(c) > 2 and PRIV.match(c[2].strip()):
+        if len(c) > 2 and PRIV.match(c[2].strip()) and not fn.startswith("me_"):   # me_*: corre en el Media Engine
             bad.append(f"{fn}: {' '.join(c[2:])}")
     return bad
 
@@ -255,6 +255,10 @@ def main() -> int:
         tdef += f" -DPERFIL_A={pf[0]} -DPERFIL_B={pf[1]}" + ("" if len(pf) < 3 else " -DPERFIL_TRAZA" if pf[2] == "traza" else " -DPERFIL_CACHE")
     if os.environ.get("SND_DUMP") == "1":   # graba el sonido y los paquetes del juego (psp/src/snd_psp.c)
         tdef += " -DSND_DUMP"
+    if os.environ.get("SND_DIAG") == "1":   # compara los dos mezcladores en plena carrera y guarda en WAV lo que suena (psp/src/snd_me.c)
+        tdef += " -DSND_DIAG"
+    if os.environ.get("ME_HILO") == "1":   # un hilo de la CPU hace de Media Engine, para probar en un emulador (psp/src/snd_me_core.c)
+        tdef += " -DME_HILO"
     if os.environ.get("SND_REVERB"):   # 0: sin reverberación; 2: red a 11025 Hz en vez de 5512 (psp/src/snd_spu.c)
         tdef += {"0": " -DSND_SIN_REVERB", "2": " -DSND_REVERB_FINA"}.get(os.environ["SND_REVERB"], "")
     if os.environ.get("SND_LENTO"):   # juego lento a propósito
@@ -298,8 +302,13 @@ def main() -> int:
     # y con otro orden unas funciones echan a las otras (psp/tools/orden.py).
     hot = order["dibujo"]
     base = list(dict.fromkeys(f.split(".")[0] for f in hot))   # variantes (.part.0, .isra.0) que el compilador haya puesto después
-    (gen / "dibujo.ld").write_text("SECTIONS\n{\n  .text : ALIGN(64)\n  {\n" + "".join(f"    *(.text.{f} .text.hot.{f})\n" for f in hot) +
-                                   "".join(f"    *(.text.{f} .text.{f}.* .text.hot.{f}.*)\n" for f in base) + "    *(.text .text.hot* .text.[!u]*)\n  }\n}\n")
+    # Primero, en un solo bloque, lo que en la consola se copia a la memoria interna (psp/src/interna.c).
+    inner = [l.strip() for l in (HERE / "tools/interna.txt").read_text("utf-8").splitlines() if l.strip() and l[0] != "#"]
+    def draw_order():
+        sect = lambda names: "".join(f"    *(.text.{f} .text.hot.{f})\n" for f in names)
+        (gen / "dibujo.ld").write_text("SECTIONS\n{\n  .text : ALIGN(64)\n  {\n    psp_int_ini = .;\n" + sect(inner) + "    psp_int_fin = .;\n" + sect(hot) +
+                                       "".join(f"    *(.text.{f} .text.{f}.* .text.hot.{f}.*)\n" for f in base) + "    *(.text .text.hot* .text.[!u]*)\n  }\n}\n")
+    draw_order()
     perfil = os.environ.get("PSP_PERFIL", "")
     if perfil.count(",") > 1:   # también el dibujo, menos el microcódigo recompilado
         if rec.exists():
@@ -315,7 +324,7 @@ def main() -> int:
         tdef += f" -DPGO_GEN -DPGO_AT={int(os.environ.get('PGO_AT', 6000))}"
     mk = f"""# Generado por link_game.py
 TARGET = rumble
-OBJS = main.o kubridge.o overrides.o faltan.o logica.o adapta.o guardar.o finitos.o idioma.o texto.o math_vfpu.o perfil.o pgo.o captura.o video.o pad.o ipu.o dibujo.o snd_spu.o snd_irx.o snd_psp.o{pilot} stubs.o fn_table.o data_syms.o \\
+OBJS = main.o kubridge.o overrides.o faltan.o logica.o adapta.o guardar.o finitos.o idioma.o texto.o math_vfpu.o perfil.o pgo.o captura.o interna.o video.o pad.o ipu.o dibujo.o snd_spu.o snd_irx.o snd_psp.o snd_me.o snd_me_core.o{pilot} stubs.o fn_table.o data_syms.o \\
 \t{obj_list}
 INCDIR = .
 CFLAGS = -O2 -G0 -Wall -Wno-unused{tdef} {" ".join(pgo.flags())}
@@ -349,16 +358,31 @@ dibujo.o: gs_psp.o gs_mem.o vu1.o dibujo.ld
     env = dict(os.environ, PSPDEV=str(PSPDEV), PATH=f"{PSPDEV / 'bin'}{os.pathsep}" + os.environ.get("PATH", ""))
     code, log = make(gen, env)
     (gen / "make.log").write_text(log, "utf-8")
+    while not code:   # el tamaño cambia con cada compilación: si no cabe en los 16 KB, sale lo menos útil
+        syms = {n: (int(x, 16), int(y, 16)) for x, y, _, n in
+                (l.split() for l in subprocess.run(["psp-nm", "-S", str(gen / "dibujo.o")], env=env, capture_output=True, text=True).stdout.splitlines()
+                 if len(l.split()) == 4)}
+        over = sum((syms[f][1] + 7) & ~7 for f in inner if f in syms) - 0x4000
+        if over <= 0 or not inner:
+            break
+        while over > 0 and inner:
+            f = inner.pop()
+            over -= (syms[f][1] + 7) & ~7 if f in syms else 0
+        draw_order()
+        code, log = make(gen, env)
+        (gen / "make.log").write_text(log, "utf-8")
     print("\n".join(log.splitlines()[-25:]))
     if code:
         return code
-    box = gen / "crash"   # caja negra (módulo de kernel, va junto al EBOOT)
-    shutil.copytree(Path(__file__).resolve().parents[1] / "crash", box, dirs_exist_ok=True)
-    code, log = make(box, env)
-    if code:
-        print(log)
-        return 1
-    shutil.copy(box / "rumble_crash.prx", gen)
+    for mod in ("crash", "vram", "me"):   # módulos de kernel, van junto al EBOOT: caja negra, 4 MB de video y Media Engine
+        box = gen / mod
+        shutil.copytree(Path(__file__).resolve().parents[1] / mod, box, dirs_exist_ok=True)
+        shutil.copy(gen / "snd_me.h", box)
+        code, log = make(box, env)
+        if code:
+            print(log)
+            return 1
+        shutil.copy(box / f"rumble_{mod}.prx", gen)
     bad = privileged(gen / "rumble.elf", env)
     if bad:
         print("instructions a real PSP rejects in user mode (PPSSPP ignores them):")

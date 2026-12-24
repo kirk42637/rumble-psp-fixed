@@ -11,6 +11,12 @@
 #define SND_POOL_SIZE 0x110000      /* memoria de IOP: el módulo pide 1 MB más 64 bytes */
 #define SND_CACHE_SIZE 0xD0000      /* muestras decodificadas: lo que sobra de los 4 MB de memoria volátil */
 
+#ifdef ME_HILO
+#define ME_SLOTS_SIZE 0x40000       /* en un emulador esto sale de la RAM */
+#else
+#define ME_SLOTS_SIZE SND_CACHE_SIZE
+#endif
+
 #ifdef SND_HOST
 extern unsigned char *snd_arena;
 #define SND_BASE 0x08400000u        /* como en la PSP: así se ven los accesos a direcciones bajas */
@@ -25,6 +31,7 @@ int snd_irx_boot(void);                     /* arranca el módulo; necesita ante
 void snd_irx_send(unsigned int pkt);        /* paquete de 0x40 bytes del EE: lo atiende y entrega las respuestas */
 void snd_irx_spu_irq(void);                 /* una voz pasó por la dirección de IRQ (música en doble buffer). Se puede
                                              * llamar desde el hilo del mezclador si este tiene más prioridad */
+int snd_irx_idle(void);                     /* nadie está dentro del módulo */
 void snd_irx_tick(void);                    /* en cada bloque, desde el mezclador: cuadros propios si el juego tarda */
 extern unsigned int snd_irx_ticks;          /* cuántos van */
 extern unsigned int snd_sreg_ee[32], snd_sreg_iop[32];

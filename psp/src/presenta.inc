@@ -232,7 +232,7 @@ static void slow_frame(u32 t_end, int race) {
 
 /* Cierra la lista y deja el cuadro en la cola. */
 static void present_queue(int race) {
-    if (!st.draws && !g_two) {   /* el juego no dibujó nada: sigue en pantalla el anterior, y este buffer vuelve a su lugar */
+    if ((!st.draws || psp_geo_hide) && !g_two) {   /* no hay nada que mostrar: sigue en pantalla el anterior, y este buffer vuelve a su lugar */
         u8 b = g_fb_hist[0];
         g_fb_hist[0] = g_fb_hist[1];
         g_fb_hist[1] = g_fb_hist[2];
@@ -240,7 +240,7 @@ static void present_queue(int race) {
         g_draw_buf = (void *)g_fb[g_fb_hist[0]];
         sceGuFinish();
         sceGuSync(0, 0);
-        sceDisplayWaitVblankStart();
+        if (!psp_geo_hide) sceDisplayWaitVblankStart();
         return;
     }
     __typeof__(g_q[0]) *q = &g_q[g_qw & 3];

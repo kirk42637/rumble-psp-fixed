@@ -209,6 +209,37 @@ same GS interpreter. The microcode (1,440 instructions, 19 programs) is uploaded
 - The `cpu:` log line has the console's processor counters (read by `rumble_crash.prx`): what share of the cycles goes to waiting for
   memory, and how many code and data cache misses happen per second. Measured in races on a PSP-2000: between 54 and 63 % of the cycles
   are spent waiting for memory, so general speed gains come from touching less memory.
+- Decoded textures go to free video memory first and to the 3 MB pool in RAM after that (`gs_mem.c`). What the GE reads from video memory
+  does not compete with the CPU for the memory bus. With 2 MB there are only 80 KB left behind the three frame buffers; `rumble_vram.prx`
+  (`psp/vram`) asks the kernel for the 4 MB that the PSP-2000 and later have, `vram_open` checks that the upper half is separate memory and
+  not a mirror, and then 2,128 KB are free. A race uses 1.9 to 2.2 MB. When a scene finishes loading the cache is emptied, so the
+  textures in use are the ones that get the video memory; after sleep mode it is requested and filled again. The log says `video: 4 MB` or
+  `2 MB` at start-up, and `texmem:` how much is in use and how many textures were requested from each side. PPSSPP only has 2 MB, so the
+  4 MB can only be tested on a console. Measured on a PSP-2000 in True Grits, 0.1.0 against
+  0.1.2: 23.5 to 29.2 FPS on average, worst stretch 17.1 to 25.4, work per frame 42.5 to 28.9 ms, stall cycles per cache miss 135 to 95.
+- Drawing code in internal memory (`psp/src/interna.c`). About a quarter of the CPU cycles in a race went to waiting for code to arrive
+  from RAM. The PSP has 16 KB of internal memory (scratchpad, `0x00010000`) that needs neither the cache nor the bus, and it was free once
+  the sound moved to the Media Engine. `link_game.py` puts the functions of `psp/tools/interna.txt` together, and when the Media Engine
+  takes over they are copied there and every absolute jump to them is redirected. The originals stay in RAM and keep working, so a
+  function pointer only loses speed. The game first times 512 instructions from both places and does nothing if the internal memory is
+  slower; the result is in the `interna:` log line. `rumble_me.prx` puts the code back after sleep, before the game runs. In a crash log an
+  `EPC` of `0x0001xxxx` is `psp_int_ini` plus the last four digits. `psp/tools/interna.py` chooses the functions with the traces of
+  `orden.py`: in its simulation of races on four tracks, code misses drop from 20,900 to 8,700 per frame.
+- New scenes (`HIDE_QW`, `geo.inc`): recognizing the static meshes takes two frames, and drawing those the slow way cost about 150 ms each
+  on a console. When more than 5,000 new quadwords arrive in one frame and the previous one had almost no meshes (the race start), those two frames are not drawn and the
+  previous picture stays on screen; the third comes out already converted.
+- 0.1.4 on a PSP-2000 (one full race on JT2): the internal memory code was active (512 instructions take
+  1570 ns from the cache and from there), 30 FPS in all 99 stretches (lowest 29.8), 17.7 ms of work per frame while driving. The race start
+  had one frame of 114 ms and one of 67 ms. Sleep during a race is untested.
+- Odd sound reported during a race with 0.1.4, not yet explained. The console log shows no cuts and no fallback to the CPU, and a recording
+  of the same track in an emulator is clean. On the console both mixers had only been compared in the menu, with four voices and no reverb.
+  `SND_DIAG=1` when linking compares them again during the race (`se compara otra vez`) and writes the last seconds of real output to
+  `sonido/sNN.wav`, on its own and with every L + SELECT photo.
+  Next session with that build, JT2 and SE1: the odd sound did not come back. Four comparisons during races with 17 to 34 voices and reverb
+  modes 4, 5 and 7: equal, except one block with 59 samples off by at most 4 of 32,767. No clicks at block edges in the five recordings. The
+  cause is still unknown. One difference to keep in mind: this build empties the decoded-sample cache at every comparison.
+- 0.1.4 on SE1 (diagnostic build, 21 stretches): work per frame 27.2 -> 24.9 ms against 0.1.3, 30.3 FPS, worst stretch 24.3 (it was 23.0).
+- The fine clock (`partes:`) only runs in one frame out of 30, so its reads cost about 0.04 ms per frame on average.
 - PS2 numbers: its FPU has no infinity or NaN. `build_game.py` replaces every `div.s` and `sqrt.s` in the game with a version that has
   those limits, and `psp/src/finitos.c` logs divisions by zero (`finitos:`). If a physics body ends up with an invalid number, it returns
   to its last good position.
@@ -275,6 +306,21 @@ same GS interpreter. The microcode (1,440 instructions, 19 programs) is uploaded
 - `snd_host` with `SND_REG=1` lists the SPU2 registers the module writes; `SND_PISTA` and `SND_ZONA` try other settings. The game does not
   use pitch modulation or noise.
 - It uses the console's 4 MB of volatile memory. If the module, the memory or the channel is missing, the game goes on without sound.
+- Since 0.1.3 the mixer runs on the Media Engine, the second processor. `rumble_me.prx` (`psp/me`, kernel) boots it with a function of the
+  game once the first menu is up; the intro movies need Sony's own program there, and it does not come back until the game exits.
+  - `psp/src/snd_me_core.c` compiles `snd_spu.c` a second time with its state, decoded samples and reverb in the 2 MB of memory private to
+    that processor. `psp/src/snd_me.c` is the CPU side: every SPU2 order goes to the CPU copy and to a queue, and after each block the Media
+    Engine returns what the audio module may ask for (envelope, position and end of each voice).
+  - The first 400 blocks are mixed by both and compared sample by sample while the CPU's are played. If all match, the Media Engine takes
+    over. Without the module, in an emulator, after a mismatch or 60 ms without an answer, the CPU mixes as before. After sleep it boots again.
+  - The two processors do not see each other's caches: shared data is read uncached or flushed by hand, and `snd_me_core.c` must not have
+    global variables.
+  - `ME_HILO=1` when linking makes a CPU thread play the Media Engine, to test the queue in an emulator. `SND_ME=1 ./snd_host ...` does it on
+    a PC. A recorded race comes out bit for bit the same as mixing on the CPU with the same decoded samples.
+  - On a PSP-2000 the sound thread went from about 7.5 % to 1.1 % of the CPU. On SE1, work per frame went from 28.9 to 27.2 ms and the
+    average from 29.2 to 29.5 FPS. MA1 runs at 30 FPS with 24.5 ms. Sleep during a race is not tested yet.
+  - The boot steps come from [psp-media-engine-custom-core](https://github.com/mcidclan/psp-media-engine-custom-core) (mcidclan, MIT; notice in
+    `psp/me`).
 - Every 10 s the log records the mixing cost, voices, cuts and extra frames (`sonido:`).
 - `psp/tools/snd_host.c` runs the same module on a computer and saves a WAV; usage is at the top of the file.
 
@@ -288,6 +334,10 @@ You need a PSP with 64 MB (2000 or later) and custom firmware. Copy to `ms0:/PSP
 - `rumble_crash.prx` (optional), also generated by `link_game.py`. If the game crashes, it leaves the instruction, the registers and the
   last functions in `crash.log`. To translate an `EPC`: base = `ps2_image` from the log minus the one from `psp-nm rumble.elf`, then
   `psp-addr2line -f -e rumble.elf <EPC - base>`.
+
+- `rumble_vram.prx` (optional), also generated by `link_game.py`. It opens the 4 MB of video memory on a PSP-2000 or later. Without it the
+  game runs with 2 MB.
+- `rumble_me.prx` (optional), also generated by `link_game.py`. It moves the sound mixing to the Media Engine. Without it the CPU mixes.
 
 To get an icon, background and music in the console menu, `psp/tools/caratula.py` builds them from the art on your disc (the music needs a
 WAV from `snd_host` and [atracdenc](https://github.com/dcherednik/atracdenc)). Then link with `CARATULA=<folder>`:

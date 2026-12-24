@@ -17,6 +17,8 @@ SceUID kuKernelLoadModule(const char *path, int flags, SceKernelLMOption *option
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
+#include "gs_mem.h"
+#include "snd_me.h"
 #include "version.h"   /* lo escribe link_game.py desde psp/VERSION */
 
 PSP_MODULE_INFO("RumblePSP", 0, 0, 1);
@@ -254,12 +256,19 @@ static void fix_pointers(void) {
             data_ptrs, fn_ptrs, fn_missing);
 }
 
+static volatile int g_resumed;
+static int power_cb(int a, int info, void *c) {
+    if (info & PSP_POWER_CB_RESUME_COMPLETE) g_resumed = 1;
+    return 0;
+}
+
 void guardar_salir(void);   /* guardar.c */
 static int exit_cb(int a, int b, void *c) {
     extern void psp_present_off(void);   /* presenta.inc */
     guardar_salir();
     psp_log_flush();
     psp_present_off();
+    snd_me_halt();
     sceKernelExitGame();
     return 0;
 }
@@ -267,6 +276,8 @@ static int exit_cb(int a, int b, void *c) {
 static int cb_thread(SceSize args, void *argp) {
     int id = sceKernelCreateCallback("exit", exit_cb, NULL);
     sceKernelRegisterExitCallback(id);
+    id = sceKernelCreateCallback("power", power_cb, NULL);
+    scePowerRegisterCallback(-1, id);
     sceKernelSleepThreadCB();
     return 0;
 }
@@ -493,8 +504,10 @@ static void crash_user(void) {
     for (;;) {
         SceCtrlData p;
         sceCtrlPeekBufferPositive(&p, 1);
-        if (p.Buttons & PSP_CTRL_CROSS)
+        if (p.Buttons & PSP_CTRL_CROSS) {
+            snd_me_halt();
             sceKernelExitGame();
+        }
         sceKernelDelayThread(50000);
     }
 }
@@ -511,6 +524,39 @@ void psp_hw_log(void) {
             "sin caché lee %.2f escribe %.2f, con caché lee %.1f escribe %.1f, fallos código %.3f datos %.3f, bajadas %.3f, fpu %.1f, vfpu %.1f",
             d[0], d[2] * m, d[3] * pc, d[4] * pc, d[5] * pc, d[6] * pc, d[7] * pc, d[8] * m, d[9] * m, d[10] * m, d[11] * m, d[12] * m,
             d[13] * m, d[14] * m, d[15] * m, d[17] * m, d[18] * m);
+}
+
+/* Memoria de video: bit 0, los 4 MB están abiertos y la mitad de arriba es memoria aparte; el resto cuenta las veces que se
+ * pidieron, porque al volver de reposo hay que pedirlos otra vez y volver a llenar esa mitad (gs_mem_frame). */
+int psp_vram_4mb;
+static void vram_open(void) {
+    static int res[16] __attribute__((aligned(64)));
+    char path[300];
+    snprintf(path, sizeof path, "%s/rumble_vram.prx", g_dir);
+    volatile int *r = (volatile int *)((unsigned int)res | 0x40000000);
+    sceKernelDcacheWritebackInvalidateRange(res, sizeof res);
+    r[0] = -1, r[1] = 0;
+    int *arg = (int *)r, st = 0, ok = 0;
+    SceUID m = kuKernelLoadModule(path, 0, NULL);
+    int s = m >= 0 ? sceKernelStartModule(m, sizeof arg, &arg, &st, NULL) : m;
+    if (r[1] && r[0] >= 0) {   /* con 2 MB, la mitad de arriba es un espejo de la de abajo */
+        volatile unsigned int *lo = (volatile unsigned int *)(0x44000000 + GS_VRAM_FREE), *hi = lo + 0x200000 / 4;
+        unsigned int a = *lo;
+        *hi = 0x5AA51234;
+        *lo = 0xC33C8765;
+        ok = *hi == 0x5AA51234 && *lo == 0xC33C8765;
+        *lo = a;
+    }
+    psp_vram_4mb = ((psp_vram_4mb >> 1) + 1) << 1 | ok;
+    psp_log("video: %s (módulo %08x, inicio %08x, función %s, resultado %08x)", ok ? "4 MB" : "2 MB", (unsigned)m, (unsigned)s,
+            r[1] ? "sí" : "no", (unsigned)r[0]);
+}
+/* Desde el hilo del juego, una vez por cuadro. */
+void psp_vram_check(void) {
+    if (!g_resumed) return;
+    g_resumed = 0;
+    vram_open();
+    snd_me_resume();
 }
 
 static void crash_box_load(void) {
@@ -569,6 +615,7 @@ int main(int argc, char **argv) {
             scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt(), (int)sceKernelTotalFreeMemSize() / 1024,
             (int)sceKernelMaxFreeMemSize() / 1024);
     crash_box_load();
+    vram_open();
 
     char elf[300];
     snprintf(elf, sizeof elf, "%s/SLUS_201.74", g_dir);

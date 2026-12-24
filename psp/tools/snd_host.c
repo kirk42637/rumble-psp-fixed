@@ -1,7 +1,8 @@
 /* Prueba en PC del sonido: corre el AUDIO.IRX del disco con un intérprete MIPS I sobre psp/src/snd_irx.c y snd_spu.c,
  * hace de EE (cola de trabajos y comandos) y guarda lo que suena en WAV.
  *
- *   gcc -O2 -DSND_HOST -I psp/src psp/tools/snd_host.c psp/src/snd_irx.c psp/src/snd_spu.c -o snd_host -lm
+ *   gcc -O2 -DSND_HOST -I psp/src psp/tools/snd_host.c psp/src/snd_irx.c psp/src/snd_spu.c \
+ *       psp/src/snd_me.c psp/src/snd_me_core.c -o snd_host -lm
  *   ./snd_host disc.iso ARCHIVO.TRK salida.wav segundos [guion]
  *
  *   ./snd_host disc.iso sonido.rec salida.wav segundos   repite una grabación del port (SND_DUMP=1, ver snd_psp.c)
@@ -17,6 +18,7 @@
  * derecha, uN efecto de menú N, r modo carrera, c motor de un auto acelerando, wN espera N ms, l lista los bancos. */
 #include "snd_irx.h"
 #include "snd_spu.h"
+#include "snd_me.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -448,15 +450,27 @@ static u32 wrap(u32 src, u32 size, u32 tag, u32 slot) {
 static short *pcm;
 static u32 npcm, maxpcm;
 static int peak_act;
+/* Un bloque, como el hilo de sonido de la PSP. SND_ME=1: con el mezclador del Media Engine (psp/src/snd_me.c). */
+static void mix_block(short *lo, short *out) {
+    int irq = -1;
+    if (getenv("SND_ME")) {
+        snd_me_frame(1);
+        irq = snd_me_block(out, 256);
+    }
+    if (irq < 0) {
+        irq = spu_mix(lo, 256);
+        spu_up2(lo, out, 256);
+    }
+    if (irq)
+        snd_irx_spu_irq();
+    snd_irx_tick();
+}
 static void frame(int ms) {   /* un cuadro del juego: mezcla ms y manda los comandos */
     u32 n = SND_OUT_RATE * ms / 1000 / 512 + 1;
     while (n--) {
         if (npcm + 512 > maxpcm) return;
         static short lo[512];
-        if (spu_mix(lo, 256))
-            snd_irx_spu_irq();
-        snd_irx_tick();
-        spu_up2(lo, pcm + 2 * npcm, 256);
+        mix_block(lo, pcm + 2 * npcm);
         static u32 kon;
         if (getenv("SND_VOICES") && kon != spu_kon_count)
             for (int i = 0; i < 48; i++)
@@ -494,10 +508,7 @@ static void mix_to(u32 t_us) {
             work0 = npcm;
             memset(spu_work, 0, sizeof spu_work);
         }
-        if (spu_mix(lo, 256))
-            snd_irx_spu_irq();
-        snd_irx_tick();
-        spu_up2(lo, pcm + 2 * npcm, 256);
+        mix_block(lo, pcm + 2 * npcm);
         int a = spu_active();
         if (a > peak_act) peak_act = a;
         npcm += 512;
