@@ -17,7 +17,7 @@ this repository reads your disc and builds your copy on your computer.
 
 ### Windows
 
-1. Download this repository (Code > Download ZIP) and unzip it.
+1. Download **Source code (zip)** from the [latest release](https://github.com/psp-ports-lab/rumble-psp/releases/latest) and unzip it.
 2. Open `Build Rumble.bat`.
 3. Choose your disc image and the folder where you want the result.
 4. Copy the `RUMBLEPSP` folder to `PSP/GAME` on your Memory Stick.

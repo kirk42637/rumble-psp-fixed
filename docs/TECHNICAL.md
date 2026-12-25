@@ -415,6 +415,7 @@ options and buttons. A championship in progress is not kept, same as in the orig
 
 ## Rules
 
+- Releases: write `docs/releases/<version>.md`, then push the tag `v<version>`. `release.yml` publishes it, source code only.
 - The repo is public and generic: no personal data and nobody's paths.
 - No game files (ELF, ISO, BIN, CUE) or build output are committed.
 - `config.toml` is in `.gitignore`.
