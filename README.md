@@ -6,6 +6,8 @@ your own disc.
 **This repository does not contain the game.** There is no executable, music, disc image or ready-made `EBOOT.PBP` here. The program in
 this repository reads your disc and builds your copy on your computer.
 
+[![Get it on PSPStore](https://pspstore.baboonlabs.io/badge.svg)](https://pspstore.baboonlabs.io/app/rumble-racing-psp)
+
 ## What you need
 
 - A **PSP-2000 or later** with custom firmware. The PSP-1000 does not have enough memory. Tested on a PSP-2000 with ARK (6.61).
