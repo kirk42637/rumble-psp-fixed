@@ -83,7 +83,7 @@ This is configuration 1. In configuration 2, L is stunt and R is power-up 1; in 
 ## What is missing
 
 - **Speed:** the goal is a steady 30 FPS. On a PSP-2000, True Grits, the heaviest track measured, averages 30 FPS with short drops to 24.
-  The other track measured (JT2) stays at 30. Other tracks and PSP models have not been measured with this version.
+  JT2 stays at 30 and DA1 never went below 28. Other tracks and PSP models have not been measured with this version.
 - The first moment of each race still has a short hitch.
 - Sleep mode during a race has not been tested on a console. If the game freezes after waking up or when it reaches the first menu,
   delete `rumble_me.prx` from the game folder: it runs without it, a bit slower.

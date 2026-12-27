@@ -16,7 +16,7 @@
 #include <pspkernel.h>
 #include <pspiofilemgr.h>
 #include <stdio.h>
-#include "kubridge.h"
+SceUID kuKernelLoadModule(const char *path, int flags, SceKernelLMOption *option);   /* kubridge.S */
 extern int psp_snd_on;                  /* snd_psp.c */
 #endif
 

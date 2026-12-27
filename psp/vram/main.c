@@ -2,7 +2,8 @@
  * función del controlador del GE que solo se alcanza desde el kernel. Va aparte de la caja negra: si este módulo no carga, el
  * juego sigue con 2 MB y lo demás no se entera. No queda residente: hace el pedido, anota el resultado y se descarga. */
 #include <pspkernel.h>
-#include <systemctrl.h>
+
+u32 sctrlHENFindFunction(const char *mod, const char *lib, u32 nid);   /* importada en sysctrl.S */
 
 PSP_MODULE_INFO("rumble_vram", 0x1007, 1, 0);
 
