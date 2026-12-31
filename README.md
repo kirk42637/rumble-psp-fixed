@@ -118,3 +118,8 @@ is free, it is not sold and it does not accept donations.
 
 Ready-made builds, disc images and links to them are not shared here, and will be removed from Issues. If you own rights to something in
 this repository and want it taken down, open an Issue and it will be handled.
+
+This link is dead, snapshot, https://web.archive.org/web/20261220095355/https://github.com/ChrisCoy/rumble-racing-ps2-decomp
+
+working on implementing the new updated repository here 
+
