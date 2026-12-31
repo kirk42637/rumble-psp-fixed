@@ -121,5 +121,5 @@ this repository and want it taken down, open an Issue and it will be handled.
 
 This link is dead, snapshot, https://web.archive.org/web/20261220095355/https://github.com/ChrisCoy/rumble-racing-ps2-decomp
 
-working on implementing the new updated repository here 
-
+working on implementing the new updated repository listed in first link here 
+https://github.com/psp-ports-lab/rumble-psp/issues/2#issuecomment-8232236922
